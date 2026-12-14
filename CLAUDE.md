@@ -18,6 +18,9 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
 - **Diezmo:** sugerido como % (10% por defecto) del ingreso real = sueldo + ganancia de tiendas + intereses.
 - **Reportes** por mes y año con gráficos, PDF (imprimir) y CSV para Excel.
 - **Corregir sin perder historial:** el registro viejo queda marcado `void` ("corregido" o "anulado") y deja de contar.
+- **Guía de bienvenida** de 6 pasos: sale una vez (personas nuevas y quienes ya tenían la app), se puede saltar y
+  se vuelve a ver en Más → Ver la guía. Se guarda en `localStorage` con la clave `mayda-finanzas-guia`, aparte de los
+  datos. Para mostrarla de nuevo a todos en una versión futura, subir `TOUR_VERSION` en `ui.js`.
 - **Respaldo** JSON (guardar y cargar), **PIN** de 4 números y **huella** opcional (WebAuthn). Modo oscuro automático.
 - Moneda: bolivianos, formato `Bs 1.234,50`.
 
@@ -48,7 +51,8 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 ## Cómo se arma
 
 1. Cambiar el código en `src/`.
-2. Ejecutar `python build.py` (en Windows: `py build.py`) para volver a generar `index.html`.
+2. Desde la carpeta del proyecto, ejecutar `python src/build.py` (en Windows: `py src\build.py`) para volver a generar
+   `index.html`. `shell.html` tiene las marcas `/*@STYLE*/`, `/*@CORE*/` y `/*@UI*/` donde se pegan los archivos.
 3. Probar `index.html` en el navegador en tamaño de celular.
 
 ## Decisiones
@@ -66,7 +70,8 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 - **No cambiar** el usuario de GitHub ni el dominio: los datos están atados a la dirección web; si cambia, la app
   aparece vacía (habría que cargar el respaldo).
 - Nunca subir archivos de respaldo (`respaldo-*.json`) ni CSV con datos reales al repositorio.
-- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (`mis-finanzas-v1` → `v2`).
+- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v2`) y el número de
+  versión que se ve al final de Más (en `ui.js`).
 
 ## Reglas de trabajo
 

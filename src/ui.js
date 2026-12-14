@@ -226,13 +226,14 @@ function viewMas() {
       ${item('accounts', 'Cuentas y saldos iniciales', 'Nombres y saldo con el que empezaste')}
       ${item('settings', 'Tu nombre y el diezmo', `Diezmo: ${D.settings.diezmoPct}% del ingreso real`)}
       ${item('start', D.settings.sample ? 'Borrar los ejemplos y empezar' : 'Borrar todo y empezar de cero', 'Deja la app vacía para tus datos reales')}
+      ${item('tour', 'Ver la guía de la app', 'Cómo funciona, en 1 minuto')}
       ${item('help', 'Qué frases entiende el asistente', 'Ejemplos para anotar rápido')}
     </div>
     <h2>Instalar en el celular</h2>
     <div class="howto"><b>Android (Chrome)</b><ol><li>Abre el enlace de la app en Chrome.</li><li>Toca los tres puntos ⋮ arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>
     <b style="display:block;margin-top:10px">iPhone (Safari)</b><ol><li>Abre el enlace en Safari.</li><li>Toca el botón compartir (cuadro con flecha).</li><li>Toca <b>Agregar a inicio</b>.</li></ol>
     <p class="hint">Queda como una app con su ícono y funciona sin internet.</p></div>
-    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 1</p>
+    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 2</p>
   </div>`;
 }
 
@@ -457,7 +458,7 @@ function showLock() {
   bindPad(L, 'lk', async pin => { if (await hash(pin, D.settings.salt) === D.settings.pinHash) unlock(); else $('#lkErr').textContent = 'PIN incorrecto'; });
   const bb = $('#bioBtn'); if (bb) { bb.onclick = bioUnlock; setTimeout(bioUnlock, 300); }
 }
-function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; }
+function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; maybeTour(); }
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function bioUnlock() {
@@ -490,6 +491,43 @@ function pinNew() {
   });
 }
 
+/* ---------- guía de bienvenida ----------
+   Se muestra una vez a quien abre la app y todavía no vio esta versión de la guía
+   (personas nuevas y las que ya la tenían instalada). Se guarda aparte de los datos,
+   así no cambia el formato de los datos ni se pierde al cargar un respaldo.
+   Para volver a mostrarla a todos en una actualización futura: subir TOUR_VERSION. */
+const TOUR_KEY = 'mayda-finanzas-guia';
+const TOUR_VERSION = 1;
+const TOUR = [
+  { icon: ICON.inicio, title: 'Bienvenida a Mis finanzas', text: 'Arriba ves cuánto dinero tienes hoy entre tus bancos y el efectivo, cuánto te deben y cuánto ganaste en el mes.', sample: true },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>', title: 'Anota escribiendo', text: 'Escribe lo que pasó como lo dirías: “Vendí 350 en bikinis al Banco 1”. La app arma el registro y, si falta un dato, te lo pregunta en rojo. Nada se guarda hasta que tocas Guardar.' },
+  { icon: '<b>+</b>', title: 'O usa el botón +', text: 'Abre un formulario para elegir qué pasó, el monto y la cuenta. Pasar dinero de una cuenta a otra es una Transferencia: no cuenta como ganancia ni como gasto.' },
+  { icon: ICON.prestamos, title: 'Préstamos', text: 'Anota a quién le prestas, el interés y hasta cuándo tiene para pagar. Cuando te pagan, la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
+  { icon: ICON.reportes, title: 'Reportes', text: 'Mira la ganancia real de cada tienda, en qué se fue el dinero y cuánto llevas de diezmo, por mes o por año. Puedes guardarlo en PDF o para Excel.' },
+  { icon: ICON.mas, title: 'Cuida tus datos', text: 'Tus datos están solo en este celular. Cada semana, en Más → Guardar respaldo, mándate el archivo por WhatsApp o a Drive. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
+];
+let tourStep = 0;
+function tourSeen() { try { return +localStorage.getItem(TOUR_KEY) >= TOUR_VERSION; } catch (e) { return true; } }
+function maybeTour() { if (!tourSeen()) showTour(); }
+function showTour() { tourStep = 0; drawTour(true); $('#tour').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function drawTour(anim) {
+  const s = TOUR[tourStep], last = tourStep === TOUR.length - 1;
+  $('#tour').innerHTML = `<div class="tourcard${anim ? ' anim' : ''}">
+    <div class="tourtop"><svg class="deco" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><circle cx="50" cy="50" r="24" fill="#fff"/></svg>
+      <span class="step">Paso ${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}
+      <div class="ico">${s.icon}</div></div>
+    <div class="tourbody"><h2 id="tourT">${esc(s.title)}</h2><p>${esc(s.text)}</p>
+      ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}
+      <div class="tdots" aria-hidden="true">${TOUR.map((_, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="sheetbtns" style="position:static;padding-bottom:0">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>
+    </div></div>`;
+}
+function endTour(skipped) {
+  try { localStorage.setItem(TOUR_KEY, String(TOUR_VERSION)); } catch (e) { }
+  $('#tour').classList.remove('open'); $('#tour').innerHTML = ''; document.body.style.overflow = '';
+  if (skipped) toast('Puedes ver la guía cuando quieras en Más.');
+}
+
 /* ---------- pintar ---------- */
 function render() {
   const v = UI.view;
@@ -501,6 +539,7 @@ function render() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,[data-go],[data-ex]'); if (!t) return;
   const ds = t.dataset;
+  if (ds.tour) { if (ds.tour === 'next') { tourStep++; drawTour(); } else if (ds.tour === 'back') { tourStep--; drawTour(); } else endTour(ds.tour === 'skip'); return; }
   if (e.target.closest('#scrim')) return;
   if (ds.go) { if ($('#sheet').classList.contains('open')) closeSheet(); setView(ds.go); return; }
   if (ds.ex) { if ($('#sheet').classList.contains('open')) { sheetClose = null; closeSheet(); } fromText(ds.ex); return; }
@@ -543,6 +582,7 @@ document.addEventListener('click', async e => {
     case 'settings': openSettings(); break;
     case 'saveSettings': { const p = parseNum($('#sPct').value); D.settings.name = $('#sName').value.trim() || 'Mayda'; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
     case 'help': openHelp(); break;
+    case 'tour': showTour(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
   }
 });
@@ -555,6 +595,7 @@ document.addEventListener('change', e => { if (e.target.id === 'showVoid') { UI.
 document.addEventListener('submit', e => { if (e.target.id === 'askForm') { e.preventDefault(); fromText($('#askText').value); } });
 document.addEventListener('keydown', e => {
   if (e.target.id === 'askText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fromText(e.target.value); }
+  if (e.key === 'Escape' && $('#tour').classList.contains('open')) { endTour(true); return; }
   if (e.key === 'Escape' && $('#sheet').classList.contains('open')) closeSheet();
 });
 $('#scrim').addEventListener('click', () => closeSheet());
@@ -566,9 +607,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 /* ---------- arranque ---------- */
 const h0 = location.hash.slice(1); if (VIEWS.includes(h0)) UI.view = h0;
 render();
-if (D.settings.pinHash) showLock();
+if (D.settings.pinHash) showLock(); else maybeTour();
 if (!canSave) toast('En esta vista previa los cambios no se guardan.');
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !inFrame) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }
-window.__app = { get D() { return D; }, UI, render, setView, fromText, openForm, newDraft, closeSheet, openLoan, openMov, openHelp, openAccounts, setupPin, showLock, unlock };
+window.__app = { get D() { return D; }, UI, render, setView, fromText, openForm, newDraft, closeSheet, openLoan, openMov, openHelp, openAccounts, setupPin, showLock, unlock, showTour };
 }
 
