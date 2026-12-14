@@ -184,27 +184,24 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .lock .bio{margin-top:18px;background:#fff;color:#15110e;border-radius:999px;padding:12px 20px;font-weight:700}
 .sheet .pad button{background:var(--card);color:var(--ink)}
 .sheet .dots i{border-color:var(--ink)}.sheet .dots i.f{background:var(--ink)}
-/* guía de bienvenida */
-.tour{position:fixed;inset:0;z-index:55;background:rgba(10,6,4,.55);display:none;align-items:flex-end;justify-content:center}
-.tour.open{display:flex}
-.tourcard{width:100%;max-width:560px;background:var(--bg);border-radius:26px 26px 0 0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
-@keyframes up2{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-.tourcard.anim{animation:up2 .22s ease-out}
-@media (prefers-reduced-motion:reduce){.tourcard.anim{animation:none}}
-.tourtop{background:var(--hero);color:#fff;padding:14px 18px 22px;position:relative;overflow:hidden}
-.tourtop .skip{position:absolute;top:12px;right:12px;color:#fff;font-weight:700;font-size:14px;background:rgba(255,255,255,.2);border-radius:999px;padding:8px 14px;min-height:38px}
-.tourtop .step{font-size:13px;font-weight:600;opacity:.9}
-.tourtop .ico{width:64px;height:64px;border-radius:20px;background:#fff;display:grid;place-items:center;margin:18px 0 0;color:var(--red)}
-.tourtop .ico svg{width:34px;height:34px}
-.tourtop .ico b{font-size:40px;font-weight:400;line-height:1}
-.tourtop svg.deco{position:absolute;right:-40px;bottom:-60px;width:180px;height:180px;opacity:.16}
-.tourbody{padding:18px 18px 20px}
-.tourbody h2{margin:0 0 8px;font-size:30px}
-.tourbody p{margin:0;font-size:16.5px;line-height:1.5}
-.tourbody .note{margin-top:12px}
-.tdots{display:flex;gap:6px;justify-content:center;margin:18px 0 4px}
-.tdots i{width:8px;height:8px;border-radius:99px;background:var(--line);transition:width .2s}
-.tdots i.on{width:22px;background:var(--red)}
+/* guía de bienvenida: cuadro flotante con flecha */
+.tour{position:fixed;inset:0;z-index:55;display:none}
+.tour.open{display:block}
+.thole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(10,6,4,.62);outline:3px solid var(--red);outline-offset:2px;transition:top .25s,left .25s,width .25s,height .25s;pointer-events:none}
+.tip{position:fixed;width:min(340px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 40px rgba(0,0,0,.35);transition:top .25s,left .25s}
+.tip::before{content:"";position:absolute;left:var(--ax,50%);width:18px;height:18px;background:var(--bg);transform:translateX(-50%) rotate(45deg);border-radius:3px}
+.tip.below::before{top:-8px}.tip.above::before{bottom:-8px}
+.tip.fade{animation:tipin .2s ease-out}
+@keyframes tipin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tip.fade{animation:none}.thole,.tip{transition:none}}
+.tip .thead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tip .step{font-size:12.5px;font-weight:700;color:var(--red)}
+.tip .skip{font-size:13.5px;font-weight:700;color:var(--muted);padding:6px 8px;margin:-6px -8px;min-height:34px}
+.tip h3{font-size:22px;margin:0 0 6px}
+.tip p{margin:0;font-size:15px;line-height:1.45}
+.tip .note{font-size:13.5px;margin:10px 0 0;padding:9px 12px}
+.tip .tbtns{display:flex;gap:8px;margin-top:14px}
+.tip .tbtns .btn{min-height:44px;padding:10px 14px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-weight:600;z-index:70;display:none;max-width:90vw;text-align:center}
 .toast.open{display:block}
 #print{display:none}

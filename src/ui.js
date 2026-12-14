@@ -492,41 +492,70 @@ function pinNew() {
 }
 
 /* ---------- guía de bienvenida ----------
-   Se muestra una vez a quien abre la app y todavía no vio esta versión de la guía
-   (personas nuevas y las que ya la tenían instalada). Se guarda aparte de los datos,
-   así no cambia el formato de los datos ni se pierde al cargar un respaldo.
-   Para volver a mostrarla a todos en una actualización futura: subir TOUR_VERSION. */
+   Cuadro flotante con una flecha que apunta a cada parte de la app; la app cambia sola de pestaña
+   según lo que se explica. Sale una vez a quien todavía no vio esta versión de la guía (personas nuevas
+   y las que ya tenían la app instalada). Se guarda aparte de los datos, así no cambia el formato de los
+   datos ni se pierde al cargar un respaldo. Para mostrarla otra vez a todos: subir TOUR_VERSION. */
 const TOUR_KEY = 'mayda-finanzas-guia';
 const TOUR_VERSION = 1;
 const TOUR = [
-  { icon: ICON.inicio, title: 'Bienvenida a Mis finanzas', text: 'Arriba ves cuánto dinero tienes hoy entre tus bancos y el efectivo, cuánto te deben y cuánto ganaste en el mes.', sample: true },
-  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>', title: 'Anota escribiendo', text: 'Escribe lo que pasó como lo dirías: “Vendí 350 en bikinis al Banco 1”. La app arma el registro y, si falta un dato, te lo pregunta en rojo. Nada se guarda hasta que tocas Guardar.' },
-  { icon: '<b>+</b>', title: 'O usa el botón +', text: 'Abre un formulario para elegir qué pasó, el monto y la cuenta. Pasar dinero de una cuenta a otra es una Transferencia: no cuenta como ganancia ni como gasto.' },
-  { icon: ICON.prestamos, title: 'Préstamos', text: 'Anota a quién le prestas, el interés y hasta cuándo tiene para pagar. Cuando te pagan, la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
-  { icon: ICON.reportes, title: 'Reportes', text: 'Mira la ganancia real de cada tienda, en qué se fue el dinero y cuánto llevas de diezmo, por mes o por año. Puedes guardarlo en PDF o para Excel.' },
-  { icon: ICON.mas, title: 'Cuida tus datos', text: 'Tus datos están solo en este celular. Cada semana, en Más → Guardar respaldo, mándate el archivo por WhatsApp o a Drive. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
+  { view: 'inicio', target: '.hero .big', title: 'Tu dinero de hoy', text: 'Aquí ves cuánto tienes ahora entre tus bancos y el efectivo. Abajo, cuánto te deben y cuánto ganaste en el mes.', sample: true },
+  { view: 'inicio', target: '#askForm', title: 'Anota escribiendo', text: 'Escribe lo que pasó como lo dirías: “Vendí 350 en bikinis al Banco 1” y toca Anotar. Si falta un dato, la app te lo pregunta en rojo. Nada se guarda hasta que tocas Guardar.' },
+  { view: 'inicio', target: '#fab', title: 'O usa el botón +', text: 'Abre un formulario para elegir qué pasó, el monto y la cuenta. Pasar dinero de una cuenta a otra es una Transferencia: no cuenta como ganancia ni como gasto.' },
+  { view: 'inicio', target: '.accs', title: 'Tus cuentas', text: 'El saldo de cada banco y del efectivo. Toca una cuenta para ver sus movimientos.' },
+  { view: 'movimientos', target: '#tabs [data-go=movimientos]', title: 'Movimientos', text: 'Todo lo que entró, salió o se movió, por mes. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
+  { view: 'prestamos', target: '.pagehead .btns', title: 'Préstamos', text: 'Con Nuevo préstamo anotas a quién le prestas, el interés y hasta cuándo. Cuando te pagan, toca Registrar un pago: la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
+  { view: 'reportes', target: '.kpi', title: 'Reportes', text: 'La ganancia real del mes o del año, separada por tienda, en qué se fue el dinero y cuánto llevas de diezmo. Se puede guardar en PDF o para Excel.' },
+  { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Cada semana toca aquí y mándate el archivo por WhatsApp o a Drive. Aquí en Más también pones tu PIN y vuelves a ver esta guía.' },
 ];
-let tourStep = 0;
+let tourStep = 0, tourFrom = 'inicio';
 function tourSeen() { try { return +localStorage.getItem(TOUR_KEY) >= TOUR_VERSION; } catch (e) { return true; } }
 function maybeTour() { if (!tourSeen()) showTour(); }
-function showTour() { tourStep = 0; drawTour(true); $('#tour').classList.add('open'); document.body.style.overflow = 'hidden'; }
-function drawTour(anim) {
+function showTour() {
+  if ($('#sheet').classList.contains('open')) { sheetClose = null; closeSheet(); }
+  tourFrom = UI.view; tourStep = 0;
+  $('#tour').innerHTML = '<div class="thole" id="tHole"></div><div class="tip" id="tTip" role="dialog" aria-modal="true" aria-labelledby="tourT" aria-live="polite"></div>';
+  $('#tour').classList.add('open'); document.body.style.overflow = 'hidden'; drawTour();
+}
+function drawTour() {
   const s = TOUR[tourStep], last = tourStep === TOUR.length - 1;
-  $('#tour').innerHTML = `<div class="tourcard${anim ? ' anim' : ''}">
-    <div class="tourtop"><svg class="deco" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><circle cx="50" cy="50" r="24" fill="#fff"/></svg>
-      <span class="step">Paso ${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}
-      <div class="ico">${s.icon}</div></div>
-    <div class="tourbody"><h2 id="tourT">${esc(s.title)}</h2><p>${esc(s.text)}</p>
-      ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}
-      <div class="tdots" aria-hidden="true">${TOUR.map((_, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="sheetbtns" style="position:static;padding-bottom:0">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>
-    </div></div>`;
+  if (UI.view !== s.view) setView(s.view);
+  const tip = $('#tTip');
+  tip.innerHTML = `<div class="thead"><span class="step">${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}</div>
+    <h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
+    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}
+    <div class="tbtns">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>`;
+  tip.classList.remove('fade'); void tip.offsetWidth; tip.classList.add('fade');
+  // lleva la parte explicada a la vista (las que están fijas en pantalla no necesitan moverse)
+  const el = document.querySelector(s.target);
+  if (el && getComputedStyle(el.closest('.fab,.tabs') || el).position !== 'fixed') {
+    const r = el.getBoundingClientRect(); const room = innerHeight - tip.offsetHeight - 40;
+    window.scrollTo(0, Math.max(0, scrollY + r.top - Math.max(70, Math.min(150, room - r.height))));
+  }
+  placeTour();
+}
+function placeTour() {
+  const hole = $('#tHole'), tip = $('#tTip'); if (!hole || !tip) return;
+  const el = document.querySelector(TOUR[tourStep].target);
+  const W = innerWidth, H = innerHeight, pad = 6, gap = 14;
+  if (!el) { hole.style.cssText = 'width:0;height:0;top:50%;left:50%'; tip.className = 'tip'; tip.style.left = (W - tip.offsetWidth) / 2 + 'px'; tip.style.top = (H - tip.offsetHeight) / 2 + 'px'; return; }
+  const r = el.getBoundingClientRect();
+  const top = Math.max(4, r.top - pad), bottom = Math.min(H - 4, r.bottom + pad), left = Math.max(4, r.left - pad), right = Math.min(W - 4, r.right + pad);
+  Object.assign(hole.style, { top: top + 'px', left: left + 'px', width: right - left + 'px', height: bottom - top + 'px', borderRadius: el.matches('.fab') ? '24px' : '18px' });
+  const th = tip.offsetHeight, tw = tip.offsetWidth;
+  const below = H - bottom >= th + gap + 8 || top < th + gap + 8 && H - bottom > top;
+  const cx = (left + right) / 2; const tl = Math.max(12, Math.min(W - tw - 12, cx - tw / 2));
+  tip.classList.toggle('below', below); tip.classList.toggle('above', !below);
+  tip.style.left = tl + 'px'; tip.style.top = (below ? bottom + gap : Math.max(8, top - gap - th)) + 'px';
+  tip.style.setProperty('--ax', Math.max(22, Math.min(tw - 22, cx - tl)) + 'px');
 }
 function endTour(skipped) {
   try { localStorage.setItem(TOUR_KEY, String(TOUR_VERSION)); } catch (e) { }
   $('#tour').classList.remove('open'); $('#tour').innerHTML = ''; document.body.style.overflow = '';
+  setView(tourFrom);
   if (skipped) toast('Puedes ver la guía cuando quieras en Más.');
 }
+window.addEventListener('resize', () => { if ($('#tour').classList.contains('open')) placeTour(); });
 
 /* ---------- pintar ---------- */
 function render() {
