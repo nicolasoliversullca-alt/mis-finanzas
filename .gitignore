@@ -1,0 +1,4 @@
+# Nunca subir datos reales de Mayda
+respaldo-*.json
+movimientos-*.csv
+*.csv
