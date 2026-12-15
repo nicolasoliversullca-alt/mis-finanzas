@@ -205,19 +205,21 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .tour{position:fixed;inset:0;z-index:55;display:none}
 .tour.open{display:block}
 .thole{position:fixed;border-radius:16px;box-shadow:0 0 0 9999px rgba(10,6,4,.62);outline:3px solid var(--red);outline-offset:2px;transition:top .25s,left .25s,width .25s,height .25s;pointer-events:none}
-.tip{position:fixed;width:min(340px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 40px rgba(0,0,0,.35);transition:top .25s,left .25s}
+.tip{position:fixed;width:340px;max-width:calc(100vw - 24px);background:var(--bg);color:var(--ink);border-radius:20px;padding:16px 16px 14px;box-shadow:0 14px 40px rgba(0,0,0,.35);transition:top .25s,left .25s;display:flex;flex-direction:column}
+.tip .tscroll{overflow-y:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+.tip.over::before{display:none}
 .tip::before{content:"";position:absolute;left:var(--ax,50%);width:18px;height:18px;background:var(--bg);transform:translateX(-50%) rotate(45deg);border-radius:3px}
 .tip.below::before{top:-8px}.tip.above::before{bottom:-8px}
 .tip.fade{animation:tipin .2s ease-out}
 @keyframes tipin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.tip.fade{animation:none}.thole,.tip{transition:none}}
-.tip .thead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tip .thead{flex:none;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .tip .step{font-size:12.5px;font-weight:700;color:var(--red)}
 .tip .skip{font-size:13.5px;font-weight:700;color:var(--muted);padding:6px 8px;margin:-6px -8px;min-height:34px}
 .tip h3{font-size:22px;margin:0 0 6px}
 .tip p{margin:0;font-size:15px;line-height:1.45}
 .tip .note{font-size:13.5px;margin:10px 0 0;padding:9px 12px}
-.tip .tbtns{display:flex;gap:8px;margin-top:14px}
+.tip .tbtns{flex:none;display:flex;gap:8px;margin-top:14px}
 .tip .tbtns .btn{min-height:44px;padding:10px 14px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-weight:600;z-index:70;display:none;max-width:90vw;text-align:center}
 .toast.open{display:block}
@@ -1300,8 +1302,8 @@ function drawTour() {
   if (UI.view !== s.view) setView(s.view);
   const tip = $('#tTip');
   tip.innerHTML = `<div class="thead"><span class="step">${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}</div>
-    <h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
-    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}
+    <div class="tscroll"><h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
+    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}</div>
     <div class="tbtns">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>`;
   tip.classList.remove('fade'); void tip.offsetWidth; tip.classList.add('fade');
   // lleva la parte explicada a la vista (las que están fijas en pantalla no necesitan moverse)
@@ -1316,15 +1318,22 @@ function placeTour() {
   const hole = $('#tHole'), tip = $('#tTip'); if (!hole || !tip) return;
   const el = document.querySelector(TOUR[tourStep].target);
   const W = innerWidth, H = innerHeight, pad = 6, gap = 14;
-  if (!el) { hole.style.cssText = 'width:0;height:0;top:50%;left:50%'; tip.className = 'tip'; tip.style.left = (W - tip.offsetWidth) / 2 + 'px'; tip.style.top = (H - tip.offsetHeight) / 2 + 'px'; return; }
+  if (!el) { hole.style.cssText = 'width:0;height:0;top:50%;left:50%'; tip.className = 'tip over'; tip.style.maxHeight = (H - 16) + 'px'; tip.style.left = (W - tip.offsetWidth) / 2 + 'px'; tip.style.top = (H - tip.offsetHeight) / 2 + 'px'; return; }
   const r = el.getBoundingClientRect();
   const top = Math.max(4, r.top - pad), bottom = Math.min(H - 4, r.bottom + pad), left = Math.max(4, r.left - pad), right = Math.min(W - 4, r.right + pad);
   Object.assign(hole.style, { top: top + 'px', left: left + 'px', width: right - left + 'px', height: bottom - top + 'px', borderRadius: el.matches('.fab') ? '24px' : '18px' });
+  // el cuadro nunca sale de la pantalla: con letra grande o el celular en horizontal se achica
+  // y su texto se desliza por dentro, pero "Siguiente" y "Saltar guía" siempre se ven
+  tip.style.maxHeight = (H - 16) + 'px';
   const th = tip.offsetHeight, tw = tip.offsetWidth;
-  const below = H - bottom >= th + gap + 8 || top < th + gap + 8 && H - bottom > top;
+  const roomBelow = H - bottom - gap - 8, roomAbove = top - gap - 8;
+  let y, side;
+  if (th <= roomBelow) { y = bottom + gap; side = 'below'; }
+  else if (th <= roomAbove) { y = top - gap - th; side = 'above'; }
+  else { y = roomBelow >= roomAbove ? H - th - 8 : 8; side = 'over'; }
   const cx = (left + right) / 2; const tl = Math.max(12, Math.min(W - tw - 12, cx - tw / 2));
-  tip.classList.toggle('below', below); tip.classList.toggle('above', !below);
-  tip.style.left = tl + 'px'; tip.style.top = (below ? bottom + gap : Math.max(8, top - gap - th)) + 'px';
+  tip.classList.remove('below', 'above', 'over'); tip.classList.add(side);
+  tip.style.left = tl + 'px'; tip.style.top = Math.max(8, Math.min(H - th - 8, y)) + 'px';
   tip.style.setProperty('--ax', Math.max(22, Math.min(tw - 22, cx - tl)) + 'px');
 }
 function endTour(skipped) {

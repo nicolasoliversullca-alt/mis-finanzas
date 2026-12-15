@@ -522,8 +522,8 @@ function drawTour() {
   if (UI.view !== s.view) setView(s.view);
   const tip = $('#tTip');
   tip.innerHTML = `<div class="thead"><span class="step">${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}</div>
-    <h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
-    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}
+    <div class="tscroll"><h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
+    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}</div>
     <div class="tbtns">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>`;
   tip.classList.remove('fade'); void tip.offsetWidth; tip.classList.add('fade');
   // lleva la parte explicada a la vista (las que están fijas en pantalla no necesitan moverse)
@@ -538,15 +538,22 @@ function placeTour() {
   const hole = $('#tHole'), tip = $('#tTip'); if (!hole || !tip) return;
   const el = document.querySelector(TOUR[tourStep].target);
   const W = innerWidth, H = innerHeight, pad = 6, gap = 14;
-  if (!el) { hole.style.cssText = 'width:0;height:0;top:50%;left:50%'; tip.className = 'tip'; tip.style.left = (W - tip.offsetWidth) / 2 + 'px'; tip.style.top = (H - tip.offsetHeight) / 2 + 'px'; return; }
+  if (!el) { hole.style.cssText = 'width:0;height:0;top:50%;left:50%'; tip.className = 'tip over'; tip.style.maxHeight = (H - 16) + 'px'; tip.style.left = (W - tip.offsetWidth) / 2 + 'px'; tip.style.top = (H - tip.offsetHeight) / 2 + 'px'; return; }
   const r = el.getBoundingClientRect();
   const top = Math.max(4, r.top - pad), bottom = Math.min(H - 4, r.bottom + pad), left = Math.max(4, r.left - pad), right = Math.min(W - 4, r.right + pad);
   Object.assign(hole.style, { top: top + 'px', left: left + 'px', width: right - left + 'px', height: bottom - top + 'px', borderRadius: el.matches('.fab') ? '24px' : '18px' });
+  // el cuadro nunca sale de la pantalla: con letra grande o el celular en horizontal se achica
+  // y su texto se desliza por dentro, pero "Siguiente" y "Saltar guía" siempre se ven
+  tip.style.maxHeight = (H - 16) + 'px';
   const th = tip.offsetHeight, tw = tip.offsetWidth;
-  const below = H - bottom >= th + gap + 8 || top < th + gap + 8 && H - bottom > top;
+  const roomBelow = H - bottom - gap - 8, roomAbove = top - gap - 8;
+  let y, side;
+  if (th <= roomBelow) { y = bottom + gap; side = 'below'; }
+  else if (th <= roomAbove) { y = top - gap - th; side = 'above'; }
+  else { y = roomBelow >= roomAbove ? H - th - 8 : 8; side = 'over'; }
   const cx = (left + right) / 2; const tl = Math.max(12, Math.min(W - tw - 12, cx - tw / 2));
-  tip.classList.toggle('below', below); tip.classList.toggle('above', !below);
-  tip.style.left = tl + 'px'; tip.style.top = (below ? bottom + gap : Math.max(8, top - gap - th)) + 'px';
+  tip.classList.remove('below', 'above', 'over'); tip.classList.add(side);
+  tip.style.left = tl + 'px'; tip.style.top = Math.max(8, Math.min(H - th - 8, y)) + 'px';
   tip.style.setProperty('--ax', Math.max(22, Math.min(tw - 22, cx - tl)) + 'px');
 }
 function endTour(skipped) {
