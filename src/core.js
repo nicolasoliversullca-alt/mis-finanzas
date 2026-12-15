@@ -324,7 +324,7 @@ const Core = (() => {
       r._plus = plus;
     }
     // monto
-    const am = new RegExp(`(?:bs\\.?|bolivianos)\\s*${NUM}`).exec(t) || new RegExp(`${NUM}\\s*(?:bs\\b|bs\\.|bolivianos)`).exec(t) || new RegExp(`(?<![\\w/])${NUM}(?![\\w/%])`).exec(t)
+    const am = new RegExp(`(?:bs\\.?|bolivianos)\\s*${NUM}`).exec(t) || new RegExp(`${NUM}\\s*(?:bs\\b|bs\\.|bolivianos)`).exec(t) || new RegExp(`(?:^|[^\\w/])${NUM}(?![\\w/%])`).exec(t)
       || (/\bmil\b/.test(t) ? ['mil', '1', ' mil'] : null);
     if (am) r.amount = num(am[1], am[2]);
     if (r.type === 'cobro') {
@@ -499,7 +499,7 @@ const Core = (() => {
 
   function csv(data) {
     const acc = id => { const a = data.accounts.find(x => x.id === id); return a ? `${a.name} ${a.sub}` : ''; };
-    const q = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const q = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const rows = [['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Actividad', 'Categoría', 'Monto Bs', 'Interés Bs', 'Persona', 'Nota', 'Estado']];
     const sorted = [...data.movs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created || 0) - (b.created || 0));
     for (const m of sorted) {

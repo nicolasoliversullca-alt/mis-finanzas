@@ -2,7 +2,7 @@
 const C = Core;
 const KEY = 'mayda-finanzas-v1';
 const $ = s => document.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const todayStr = () => C.ymd(new Date());
 
@@ -233,7 +233,7 @@ function viewMas() {
     <div class="howto"><b>Android (Chrome)</b><ol><li>Abre el enlace de la app en Chrome.</li><li>Toca los tres puntos ⋮ arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>
     <b style="display:block;margin-top:10px">iPhone (Safari)</b><ol><li>Abre el enlace en Safari.</li><li>Toca el botón compartir (cuadro con flecha).</li><li>Toca <b>Agregar a inicio</b>.</li></ol>
     <p class="hint">Queda como una app con su ícono y funciona sin internet.</p></div>
-    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 2</p>
+    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 3</p>
   </div>`;
 }
 
