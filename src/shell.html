@@ -14,6 +14,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<script>
+/* Apariencia antes de dibujar (así no parpadea): claro, oscuro o automático por hora. La misma cuenta está en ui.js (themeNow). */
+(function () { try {
+  var t = JSON.parse(localStorage.getItem('mayda-finanzas-tema') || '{}'), m = t.mode || 'auto';
+  if (m === 'auto') { var hm = function (x) { return +x.slice(0, 2) * 60 + +x.slice(3, 5); }, d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = hm(t.from || '19:00'), b = hm(t.to || '07:00');
+    m = a === b ? 'light' : (a < b ? (n >= a && n < b) : (n >= a || n < b)) ? 'dark' : 'light'; }
+  document.documentElement.setAttribute('data-theme', m);
+} catch (e) { } })();
+</script>
 <style>
 /*@STYLE*/</style>
 </head>

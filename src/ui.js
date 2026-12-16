@@ -234,6 +234,7 @@ function viewMas() {
       ${item('accounts', 'Cuentas', `${visAccs().length} cuentas · crea, renombra o elige colores`)}
       ${item('acts', 'Partes', `${visActs().map(a => esc(a.short || a.name)).join(', ')}`)}
       ${item('cats', 'Categorías', 'Tipos de gasto y de ingreso')}
+      ${item('look', 'Apariencia', esc(lookLabel()))}
       ${item('settings', 'Tu nombre y el diezmo', diezmoOn() ? `Diezmo activado: ${D.settings.diezmoPct}% del ingreso real` : 'Diezmo desactivado')}
     </div>
     <h2>Ayuda</h2>
@@ -700,6 +701,40 @@ function endTour(skipped) {
 window.addEventListener('resize', () => { if ($('#tour').classList.contains('open')) placeTour(); });
 
 /* ---------- pintar ---------- */
+/* apariencia: claro (día), oscuro (noche) o automático por hora (oscuro desde "from" hasta "to").
+   Se guarda aparte de los datos. shell.html hace la misma cuenta antes de dibujar, para que no parpadee. */
+const THEME_KEY = 'mayda-finanzas-tema';
+function themeCfg() { let t = {}; try { t = JSON.parse(localStorage.getItem(THEME_KEY) || '{}') || {}; } catch (e) { } return { mode: ['light', 'dark', 'auto'].includes(t.mode) ? t.mode : 'auto', from: /^\d\d:\d\d$/.test(t.from) ? t.from : '19:00', to: /^\d\d:\d\d$/.test(t.to) ? t.to : '07:00' }; }
+function themeNow(t, d) {
+  if (t.mode !== 'auto') return t.mode;
+  const hm = x => +x.slice(0, 2) * 60 + +x.slice(3, 5), n = d.getHours() * 60 + d.getMinutes(), a = hm(t.from), b = hm(t.to);
+  if (a === b) return 'light';
+  return (a < b ? (n >= a && n < b) : (n >= a || n < b)) ? 'dark' : 'light';
+}
+function applyTheme() {
+  const th = themeNow(themeCfg(), new Date());
+  if (document.documentElement.getAttribute('data-theme') !== th) document.documentElement.setAttribute('data-theme', th);
+  const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.setAttribute('content', th === 'dark' ? '#140b10' : '#ff4a1c');
+}
+const LOOKS = [['light', 'Claro (día)', 'Siempre con fondo claro'], ['dark', 'Oscuro (noche)', 'Siempre con fondo oscuro, descansa la vista'], ['auto', 'Automático por hora', 'Cambia solo según la hora del teléfono']];
+function lookLabel() { const t = themeCfg(); return t.mode === 'auto' ? `Automático: oscuro de ${t.from} a ${t.to}` : LOOKS.find(x => x[0] === t.mode)[1]; }
+function openLook(sel) {
+  const t = themeCfg(); const m = sel || t.mode;
+  openSheet(`<h2>Apariencia</h2><div class="looks" role="radiogroup" aria-label="Apariencia">${LOOKS.map(([k, l, d]) => `<button type="button" class="look ${m === k ? 'on' : ''}" role="radio" aria-checked="${m === k}" data-look="${k}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+  <div id="lookHours" ${m === 'auto' ? '' : 'hidden'}><div class="two"><div class="field"><label for="lkFrom">Oscuro desde</label><input type="time" id="lkFrom" value="${t.from}"></div><div class="field"><label for="lkTo">Hasta</label><input type="time" id="lkTo" value="${t.to}"></div></div><div class="hint">Usa la hora del teléfono. Fuera de ese horario se ve claro.</div></div>
+  <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveLook">Guardar</button></div>`);
+}
+function saveLook() {
+  const on = $('.look.on'); const mode = on ? on.dataset.look : 'auto';
+  const f = ($('#lkFrom') || {}).value, u = ($('#lkTo') || {}).value, ok = x => /^\d\d:\d\d/.test(x || '');
+  const t = { mode, from: ok(f) ? f.slice(0, 5) : themeCfg().from, to: ok(u) ? u.slice(0, 5) : themeCfg().to };
+  if (mode === 'auto' && t.from === t.to) { toast('Elige dos horas distintas.'); return; }
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(t)); } catch (e) { }
+  applyTheme(); closeSheet(); render(); toast('Apariencia guardada.');
+}
+applyTheme(); setInterval(applyTheme, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(); });
+
 /* ojo de privacidad: pone borrosos los montos de Inicio (como en las apps de los bancos).
    Se guarda aparte de los datos, así no cambia el formato ni viaja en el respaldo. */
 const EYE_KEY = 'mayda-finanzas-ojo';
@@ -741,12 +776,13 @@ document.addEventListener('click', async e => {
     const k = ds.f, v = ds.v; F.m[k] = v; F.guessed = F.guessed.filter(x => x !== k);
     if (k === 'type') { const keep = { amount: F.m.amount, date: F.m.date, note: F.m.note, prev: F.m.prev }; F.m = newDraft(v, keep); F.title = F.title === '¿Qué tipo de movimiento es?' ? 'Esto entendí' : F.title; }
     if (k === 'from' && F.m.type === 'transferencia' && F.m.to === v) F.m.to = '';
-    if (k === 'act' && F.m.type === 'ingreso' && ['bikinis', 'dulces'].includes(v) && !F.m.cat) F.m.cat = 'Ventas';
+    if (k === 'act' && F.m.type === 'ingreso' && (actOf(v) || {}).kind === 'negocio' && !F.m.cat) F.m.cat = 'Ventas';
     drawForm(); return;
   }
   if (ds.edit) { openEditor(ds.edit, ds.id); return; }
   if (ds.e && E) { E.o[ds.e] = ds.v; drawEditor(); return; }
   if (ds.catdel) { delCat(ds.t, ds.catdel); return; }
+  if (ds.look) { document.querySelectorAll('.look').forEach(b => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('#lookHours').hidden = ds.look !== 'auto'; return; }
   switch (ds.act) {
     case 'cancel': closeSheet(); break;
     case 'saveForm': saveForm(); break;
@@ -774,6 +810,8 @@ document.addEventListener('click', async e => {
     case 'help': openHelp(); break;
     case 'tour': showTour(); break;
     case 'eye': toggleEye(); break;
+    case 'look': openLook(); break;
+    case 'saveLook': saveLook(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
   }
 });
