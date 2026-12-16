@@ -19,10 +19,17 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
 - **Reportes** por mes y año con gráficos, PDF (imprimir) y CSV para Excel.
 - **Corregir sin perder historial:** el registro viejo queda marcado `void` ("corregido" o "anulado") y deja de contar.
 - **Guía de bienvenida** de 8 pasos: un cuadro flotante con flecha apunta a cada parte y la app cambia sola de
-  pestaña (Inicio → Movimientos → Préstamos → Reportes → Más). Los pasos están en `TOUR` en `ui.js`. Sale una vez (personas nuevas y quienes ya tenían la app), se puede saltar y
-  se vuelve a ver en Más → Ver la guía. Se guarda en `localStorage` con la clave `mayda-finanzas-guia`, aparte de los
+  pestaña (Inicio → Movimientos → Préstamos → Reportes → Ajustes). Los pasos están en `TOUR` en `ui.js`. Sale una vez (personas nuevas y quienes ya tenían la app), se puede saltar y
+  se vuelve a ver en Ajustes → Ver la guía. Se guarda en `localStorage` con la clave `mayda-finanzas-guia`, aparte de los
   datos. Para mostrarla de nuevo a todos en una versión futura, subir `TOUR_VERSION` en `ui.js`.
-- **Respaldo** JSON (guardar y cargar), **PIN** de 4 números y **huella** opcional (WebAuthn). Modo oscuro automático.
+- **Bienvenida:** si no hay nombre guardado, pregunta el nombre y pide elegir un PIN (quien ya tenía PIN solo pone
+  el nombre). Después saluda por el nombre.
+- **Respaldo** JSON (guardar y cargar), **PIN** de 4 números y **huella** opcional (WebAuthn).
+- **Apariencia** (Ajustes): claro, oscuro o automático por hora (por defecto oscuro de 19:00 a 07:00). Se guarda en
+  `localStorage` con la clave `mayda-finanzas-tema`; `shell.html` la aplica antes de dibujar y `ui.js` la revisa cada minuto.
+- **Ojo de privacidad** en Inicio: pone borrosos los montos. Clave `mayda-finanzas-ojo`.
+- **Estilo glassy** (vidrio translúcido) al final de `style.css`, con versión casi sólida para celulares sin
+  desenfoque o con "reducir transparencia".
 - Moneda: bolivianos, formato `Bs 1.234,50`.
 
 `Mis_finanzas_pantallas.pdf` (18 pantallas) muestra el diseño original: sirve de referencia para el orden de las
@@ -32,7 +39,7 @@ pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ve
 
 La app pasa a ser para el **público general** (ya no solo para Mayda), con estilo visual **"glassy"** (vidrio
 translúcido; la maqueta aprobada está en `Mis_finanzas_estilo_glassy.pdf` fuera del repositorio).
-Hecho: textos "Resumen de hoy" y pestaña "Ajustes"; datos v2 (cuentas, partes y categorías de cada persona).
+Hecho: puntos 1 y 2 (personalización completa, bienvenida, lector de frases, diseño glassy, Apariencia y ojo).
 
 En este orden:
 1. **Personalización:** en Ajustes crear, renombrar y ocultar cuentas (banco o efectivo); editar partes (las de
