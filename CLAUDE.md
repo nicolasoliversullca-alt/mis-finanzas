@@ -104,7 +104,7 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 - **No cambiar** el usuario de GitHub ni el dominio: los datos están atados a la dirección web; si cambia, la app
   aparece vacía (habría que cargar el respaldo).
 - Nunca subir archivos de respaldo (`respaldo-*.json`) ni CSV con datos reales al repositorio.
-- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v3`) y el número de
+- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v4`) y el número de
   versión que se ve al final de Más (en `ui.js`).
 
 ### Celulares viejos
