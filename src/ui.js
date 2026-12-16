@@ -75,7 +75,7 @@ function viewInicio() {
   <section class="hero">
     <svg class="deco" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><circle cx="50" cy="50" r="24" fill="#fff"/></svg>
     <div class="hi"><span>Hola${D.settings.name ? ', ' + esc(D.settings.name) : ''}</span><span>${d.getDate()} de ${mName}</span></div>
-    <h1 class="big num">${M(total)}</h1>
+    <div class="totrow"><h1 class="big num money">${M(total)}</h1><button class="eye" data-act="eye" aria-pressed="${hideMoney}" aria-label="${hideMoney ? 'Mostrar los montos' : 'Ocultar los montos'}">${hideMoney ? EYE_OFF : EYE_ON}</button></div>
     <div class="lbl">Resumen de hoy</div>
     <div class="pills"><button class="pill" data-go="prestamos">Te deben ${M(owed)}</button><button class="pill" data-go="reportes">Ganancia de ${mName}: ${M(s.gananciaReal)}</button></div>
   </section>
@@ -700,8 +700,16 @@ function endTour(skipped) {
 window.addEventListener('resize', () => { if ($('#tour').classList.contains('open')) placeTour(); });
 
 /* ---------- pintar ---------- */
+/* ojo de privacidad: pone borrosos los montos de Inicio (como en las apps de los bancos).
+   Se guarda aparte de los datos, así no cambia el formato ni viaja en el respaldo. */
+const EYE_KEY = 'mayda-finanzas-ojo';
+let hideMoney = false; try { hideMoney = localStorage.getItem(EYE_KEY) === '1'; } catch (e) { }
+const EYE_ON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.9M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.9 9.9 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+function toggleEye() { hideMoney = !hideMoney; try { localStorage.setItem(EYE_KEY, hideMoney ? '1' : '0'); } catch (e) { } render(); const b = $('.eye'); if (b) b.focus(); toast(hideMoney ? 'Montos ocultos. Toca el ojo para verlos.' : 'Montos a la vista.'); }
 function render() {
   const v = UI.view;
+  document.body.classList.toggle('hide-money', hideMoney);
   $('#view').innerHTML = v === 'inicio' ? viewInicio() : v === 'movimientos' ? viewMovs() : v === 'prestamos' ? viewPrestamos() : v === 'reportes' ? viewReportes() : viewMas();
   $('#tabs').innerHTML = [['inicio', 'Inicio'], ['movimientos', 'Movimientos'], ['prestamos', 'Préstamos'], ['reportes', 'Reportes'], ['mas', 'Ajustes']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-go="${k}" aria-label="${l}">${ICON[k]}<span>${l}</span></button>`).join('');
 }
@@ -765,6 +773,7 @@ document.addEventListener('click', async e => {
     case 'saveSettings': { const p = parseNum($('#sPct').value), nm = cap($('#sName').value.trim().replace(/\s+/g, ' ')); if (!nm) { toast('Escribe tu nombre.'); $('#sName').focus(); break; } D.settings.name = nm; D.settings.diezmoOn = $('#sDiezmo').checked; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
     case 'help': openHelp(); break;
     case 'tour': showTour(); break;
+    case 'eye': toggleEye(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
   }
 });
