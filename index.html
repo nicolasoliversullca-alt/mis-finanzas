@@ -189,8 +189,13 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .kv b{text-align:right}
 textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
 /* bloqueo */
-.lock{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--hero);color:#fff;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.lock{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--hero);color:#fff;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:24px;text-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .lock.open{display:flex}
+.lockin{margin:auto 0;display:flex;flex-direction:column;align-items:center;max-width:340px;width:100%}
+.lock p{margin:6px 0;line-height:1.4}.lock .small{opacity:.9;font-size:14px}
+.welcome label{font-weight:700;font-size:17px;margin:22px 0 8px}
+.welcome input{width:100%;font:inherit;font-size:19px;padding:14px 16px;border-radius:16px;border:0;background:#fff;color:#15110e;text-align:center}
+.welcome .bio{width:100%;font-size:17px;padding:14px 20px}
 .lock h1{font-size:40px}
 .dots{display:flex;gap:14px;margin:22px 0}
 .dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
@@ -929,13 +934,13 @@ function viewInicio() {
   ${D.settings.sample ? `<div class="sample"><span>Estás viendo datos de ejemplo.</span><button data-act="start">Empezar con mis datos</button></div>` : ''}
   <section class="hero">
     <svg class="deco" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><circle cx="50" cy="50" r="24" fill="#fff"/></svg>
-    <div class="hi"><span>Hola, ${esc(D.settings.name || 'Mayda')}</span><span>${d.getDate()} de ${mName}</span></div>
+    <div class="hi"><span>Hola${D.settings.name ? ', ' + esc(D.settings.name) : ''}</span><span>${d.getDate()} de ${mName}</span></div>
     <h1 class="big num">${M(total)}</h1>
     <div class="lbl">Resumen de hoy</div>
     <div class="pills"><button class="pill" data-go="prestamos">Te deben ${M(owed)}</button><button class="pill" data-go="reportes">Ganancia de ${mName}: ${M(s.gananciaReal)}</button></div>
   </section>
   <form class="ask" id="askForm">
-    <label for="askText">Cuéntame qué pasó y lo anoto</label>
+    <label for="askText">Registro rápido</label>
     <div class="askrow"><textarea id="askText" rows="1" placeholder="Ej: Gasté 50 en taxi" enterkeyhint="send"></textarea><button type="submit">Anotar</button></div>
     <div class="examples">${['Vendí 350 en bikinis al Banco 1', 'Gasté 25 en taxi en efectivo', 'Rosa me pagó 500 y 100 de interés', 'Transferí 2000 del Banco 1 al Banco 2'].concat(diezmoOn() ? ['Diezmo 420 del Banco 3'] : []).map(x => `<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   </form>
@@ -1275,7 +1280,7 @@ function printReport() {
   const bal = C.balances(D, endDate); const ls = C.loansInfo(D, todayStr()).filter(l => l.pending > 0);
   const ms = C.active(D).filter(m => m.date.startsWith(p)).sort((a, b) => a.date < b.date ? -1 : 1);
   const row = (k, v) => `<tr><td>${esc(k)}</td><td class="r">${esc(v)}</td></tr>`;
-  $('#print').innerHTML = `<h1>Reporte de ${esc(monthLabel(p))}</h1><div>${esc(D.settings.name || 'Mayda')} · generado el ${esc(C.fmtDateLong(todayStr()))}</div>
+  $('#print').innerHTML = `<h1>Reporte de ${esc(monthLabel(p))}</h1><div>${esc(D.settings.name || 'Mis finanzas')} · generado el ${esc(C.fmtDateLong(todayStr()))}</div>
   <h2>Resumen</h2><table>${row('Ganancia real', M(s.gananciaReal))}${D.acts.filter(a => a.kind === 'negocio' && (!a.hidden || s.acts[a.id].in || s.acts[a.id].out)).map(a => row('Ganancia ' + a.name, M(C.r2(s.acts[a.id].in - s.acts[a.id].out)))).join('')}${row('Intereses cobrados', M(s.intereses))}${row('Ingresos personales', M(s.personalIn))}${row('Gastos personales', M(s.personalOut))}${diezmoOn() ? row('Diezmo dado / sugerido', M(s.diezmo) + ' / ' + M(s.diezmoSugerido)) + row('Ofrendas', M(s.ofrenda)) : ''}</table>
   <h2>Saldos</h2><table>${D.accounts.filter(a => !a.hidden || bal[a.id]).map(a => row(C.accLabel(a), M(bal[a.id]))).join('')}</table>
   <h2>Préstamos pendientes</h2><table><tr><th>Persona</th><th class="r">Debe</th><th class="r">Interés</th><th class="r">Vence</th></tr>${ls.map(l => `<tr><td>${esc(l.person)}</td><td class="r">${M(l.pending)}</td><td class="r">${l.rate}%</td><td class="r">${l.due ? esc(C.fmtDate(l.due)) : ''}</td></tr>`).join('')}</table>
@@ -1411,12 +1416,44 @@ function bindPad(root, id, onDone) {
 }
 function showLock() {
   const L = $('#lock');
-  L.innerHTML = `<h1>Mis finanzas</h1><p>Escribe tu PIN</p>${padHtml('lk')}<div class="err" id="lkErr"></div>${D.settings.bioId ? '<button class="bio" id="bioBtn">Abrir con huella</button>' : ''}`;
+  L.innerHTML = `<div class="lockin"><h1>Mis finanzas</h1><p>${D.settings.name ? `Hola, ${esc(D.settings.name)}. ` : ''}Escribe tu PIN</p>${padHtml('lk')}<div class="err" id="lkErr"></div>${D.settings.bioId ? '<button class="bio" id="bioBtn">Abrir con huella</button>' : ''}</div>`;
   L.classList.add('open');
   bindPad(L, 'lk', async pin => { if (await hash(pin, D.settings.salt) === D.settings.pinHash) unlock(); else $('#lkErr').textContent = 'PIN incorrecto'; });
   const bb = $('#bioBtn'); if (bb) { bb.onclick = bioUnlock; setTimeout(bioUnlock, 300); }
 }
-function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; maybeTour(); }
+function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; afterOpen(); }
+/* ---------- bienvenida ----------
+   La primera vez (o si todavía no hay nombre guardado) pregunta el nombre y pide elegir un PIN.
+   Quien ya tenía PIN solo escribe su nombre. Después sale la guía. */
+function afterOpen() { if (!D.settings.name) showWelcome(); else maybeTour(); }
+const cap = x => x.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+function showWelcome() {
+  if ($('#sheet').classList.contains('open')) { sheetClose = null; closeSheet(); }
+  const L = $('#lock');
+  L.innerHTML = `<form class="lockin welcome" id="wForm" novalidate><h1>¡Hola!</h1><p>Te damos la bienvenida a <b>Mis finanzas</b>.<br>Aquí sabrás dónde está tu dinero.</p>
+    <label for="wName">¿Cómo te llamas?</label><input id="wName" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="Tu nombre">
+    <div class="err" id="wErr" role="alert"></div><button class="bio" type="submit">Continuar</button></form>`;
+  L.classList.add('open');
+  $('#wForm').onsubmit = e => {
+    e.preventDefault();
+    const name = cap($('#wName').value.trim().replace(/\s+/g, ' '));
+    if (!name) { $('#wErr').textContent = 'Escribe tu nombre para seguir.'; $('#wName').focus(); return; }
+    if (D.settings.pinHash) { D.settings.name = name; persist(); welcomeDone(); return; }
+    welcomePin(name);
+  };
+  setTimeout(() => { const i = $('#wName'); if (i) i.focus(); }, 100);
+}
+function welcomePin(name) {
+  const L = $('#lock'); let first = null;
+  L.innerHTML = `<div class="lockin"><h1>Hola, ${esc(name)}</h1><p id="wpT"><b>Elige un PIN de 4 números</b></p><p class="small">La app lo pedirá cada vez que la abras, para cuidar tus datos.</p>${padHtml('wp')}<div class="err" id="wpErr" role="alert"></div><button class="bio" type="button" id="wBack">Volver</button></div>`;
+  $('#wBack').onclick = showWelcome;
+  bindPad(L, 'wp', async pin => {
+    if (!first) { first = pin; $('#wpT').innerHTML = '<b>Repite el PIN</b>'; $('#wpErr').textContent = ''; return; }
+    if (pin !== first) { first = null; $('#wpT').innerHTML = '<b>Elige un PIN de 4 números</b>'; $('#wpErr').textContent = 'No coincidían. Prueba otra vez.'; return; }
+    D.settings.salt = C.uid(); D.settings.pinHash = await hash(pin, D.settings.salt); D.settings.name = name; persist(); welcomeDone();
+  });
+}
+function welcomeDone() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; render(); toast(`¡Listo, ${D.settings.name}!`); maybeTour(); }
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function bioUnlock() {
@@ -1429,7 +1466,7 @@ async function setupBio() {
   if (D.settings.bioId) { D.settings.bioId = null; persist(); render(); toast('Huella quitada. Se abre con el PIN.'); return; }
   try {
     if (!window.PublicKeyCredential || inFrame) throw new Error('no');
-    const cred = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Mis finanzas' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'mis-finanzas', displayName: D.settings.name || 'Mayda' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    const cred = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'Mis finanzas' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'mis-finanzas', displayName: D.settings.name || 'Mis finanzas' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
     D.settings.bioId = b64(cred.rawId); persist(); render(); toast('Listo: ya puedes abrir con la huella.');
   } catch (e) { toast(inFrame ? 'La huella funciona cuando la app está instalada.' : 'Este celular no dejó usar la huella. El PIN sigue activo.'); }
 }
@@ -1585,7 +1622,7 @@ document.addEventListener('click', async e => {
     case 'addCat': addCat(ds.t); break;
     case 'saveAccounts': saveAccounts(); break;
     case 'settings': openSettings(); break;
-    case 'saveSettings': { const p = parseNum($('#sPct').value); D.settings.name = $('#sName').value.trim(); D.settings.diezmoOn = $('#sDiezmo').checked; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
+    case 'saveSettings': { const p = parseNum($('#sPct').value), nm = cap($('#sName').value.trim().replace(/\s+/g, ' ')); if (!nm) { toast('Escribe tu nombre.'); $('#sName').focus(); break; } D.settings.name = nm; D.settings.diezmoOn = $('#sDiezmo').checked; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
     case 'help': openHelp(); break;
     case 'tour': showTour(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
@@ -1616,10 +1653,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 /* ---------- arranque ---------- */
 const h0 = location.hash.slice(1); if (VIEWS.includes(h0)) UI.view = h0;
 render();
-if (D.settings.pinHash) showLock(); else maybeTour();
+if (D.settings.pinHash) showLock(); else afterOpen();
 if (!canSave) toast('En esta vista previa los cambios no se guardan.');
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !inFrame) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }
-window.__app = { get D() { return D; }, UI, render, setView, fromText, openForm, newDraft, closeSheet, openLoan, openMov, openHelp, openAccounts, setupPin, showLock, unlock, showTour };
+window.__app = { get D() { return D; }, UI, render, setView, fromText, openForm, newDraft, closeSheet, openLoan, openMov, openHelp, openAccounts, setupPin, showLock, unlock, showTour, showWelcome };
 }
 
 </script>

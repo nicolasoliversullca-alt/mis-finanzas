@@ -172,8 +172,13 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .kv b{text-align:right}
 textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
 /* bloqueo */
-.lock{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--hero);color:#fff;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.lock{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--hero);color:#fff;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:24px;text-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .lock.open{display:flex}
+.lockin{margin:auto 0;display:flex;flex-direction:column;align-items:center;max-width:340px;width:100%}
+.lock p{margin:6px 0;line-height:1.4}.lock .small{opacity:.9;font-size:14px}
+.welcome label{font-weight:700;font-size:17px;margin:22px 0 8px}
+.welcome input{width:100%;font:inherit;font-size:19px;padding:14px 16px;border-radius:16px;border:0;background:#fff;color:#15110e;text-align:center}
+.welcome .bio{width:100%;font-size:17px;padding:14px 20px}
 .lock h1{font-size:40px}
 .dots{display:flex;gap:14px;margin:22px 0}
 .dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
