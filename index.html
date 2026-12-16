@@ -221,6 +221,10 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .tip .note{font-size:13.5px;margin:10px 0 0;padding:9px 12px}
 .tip .tbtns{flex:none;display:flex;gap:8px;margin-top:14px}
 .tip .tbtns .btn{min-height:44px;padding:10px 14px}
+/* interruptor (diezmo) */
+.switch{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:16px;padding:12px 14px;margin:14px 0;cursor:pointer}
+.switch input{flex:none;width:22px;height:22px;margin-top:2px;accent-color:var(--red)}
+.switch b{display:block;font-size:15px}.switch small{display:block;color:var(--muted);font-size:13.5px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;font-weight:600;z-index:70;display:none;max-width:90vw;text-align:center}
 .toast.open{display:block}
 #print{display:none}
@@ -1026,7 +1030,7 @@ function viewMas() {
   return `<header class="pagehead"><h1>Ajustes</h1><p>Personaliza la app, tu respaldo y tu seguridad.</p></header>
   <div class="wrap">
     <h2>Tus datos</h2>
-    <div class="note">Tus datos se guardan solo en este celular, dentro de la app. Nadie más los ve. Guarda un respaldo cada semana (en Google Drive o por WhatsApp a ti misma) por si cambias o pierdes el celular.${canSave ? '' : ' <b>Ahora mismo no se pueden guardar cambios en esta vista.</b>'}</div>
+    <div class="note">Tus datos se guardan solo en este celular, dentro de la app. Nadie más los ve. Guarda un respaldo seguido (en tu teléfono o en Google Drive) por si cambias o pierdes el celular.${canSave ? '' : ' <b>Ahora mismo no se pueden guardar cambios en esta vista.</b>'}</div>
     <div class="menu">
       ${item('backup', 'Guardar respaldo', lb ? 'Último: ' + new Date(lb).toLocaleDateString('es-BO') : 'Nunca guardaste uno')}
       ${item('restore', 'Cargar un respaldo', 'Recupera tus datos desde un archivo de respaldo')}
@@ -1038,10 +1042,15 @@ function viewMas() {
       ${item('pin', D.settings.pinHash ? 'Cambiar o quitar el PIN' : 'Poner un PIN', D.settings.pinHash ? 'La app pide el PIN al abrirse' : 'Pide 4 números para abrir la app')}
       ${D.settings.pinHash ? item('bio', D.settings.bioId ? 'Quitar la huella' : 'Abrir con huella', D.settings.bioId ? 'Ahora puedes abrir con la huella o el PIN' : 'Usa la huella del celular además del PIN') : ''}
     </div>
-    <h2>Ajustes</h2>
+    <h2>Personalizar</h2>
     <div class="menu">
-      ${item('accounts', 'Cuentas y saldos iniciales', 'Nombres y saldo con el que empezaste')}
-      ${item('settings', 'Tu nombre y el diezmo', `Diezmo: ${D.settings.diezmoPct}% del ingreso real`)}
+      ${item('accounts', 'Cuentas', `${visAccs().length} cuentas · crea, renombra o elige colores`)}
+      ${item('acts', 'Partes', `${visActs().map(a => esc(a.short || a.name)).join(', ')}`)}
+      ${item('cats', 'Categorías', 'Tipos de gasto y de ingreso')}
+      ${item('settings', 'Tu nombre y el diezmo', diezmoOn() ? `Diezmo activado: ${D.settings.diezmoPct}% del ingreso real` : 'Diezmo desactivado')}
+    </div>
+    <h2>Ayuda</h2>
+    <div class="menu">
       ${item('start', D.settings.sample ? 'Borrar los ejemplos y empezar' : 'Borrar todo y empezar de cero', 'Deja la app vacía para tus datos reales')}
       ${item('tour', 'Ver la guía de la app', 'Cómo funciona, en 1 minuto')}
       ${item('help', 'Qué frases entiende el asistente', 'Ejemplos para anotar rápido')}
@@ -1237,26 +1246,115 @@ function printReport() {
 async function startFresh() {
   const ok = await ask(D.settings.sample ? '¿Borrar los ejemplos?' : '¿Borrar todo?', D.settings.sample ? 'Se borran los movimientos y préstamos de ejemplo. Luego pones cuánto tienes hoy en cada cuenta.' : `Se borran tus ${D.movs.length} movimientos y tus préstamos. Guarda un respaldo antes si lo necesitas.`, 'Borrar y empezar', true);
   if (!ok) return;
-  const keep = { name: D.settings.name, pinHash: D.settings.pinHash, salt: D.settings.salt, bioId: D.settings.bioId };
-  D = C.emptyData(); Object.assign(D.settings, keep); D.settings.sample = false; persist(); setView('inicio'); openAccounts(true);
+  const keep = { name: D.settings.name, pinHash: D.settings.pinHash, salt: D.settings.salt, bioId: D.settings.bioId, diezmoOn: D.settings.diezmoOn, diezmoPct: D.settings.diezmoPct };
+  const wasSample = D.settings.sample, mine = { accounts: D.accounts, acts: D.acts, cats: D.cats };
+  D = C.emptyData(); Object.assign(D.settings, keep); D.settings.sample = false;
+  // quien ya tenía sus cuentas, partes y categorías las conserva (con saldo inicial en cero)
+  if (!wasSample) { D.accounts = mine.accounts.map(a => Object.assign({}, a, { init: 0 })); D.acts = mine.acts; D.cats = mine.cats; } persist(); setView('inicio'); openAccounts(true);
 }
 function openAccounts(first) {
-  openSheet(`<h2>${first ? '¿Cuánto tienes hoy?' : 'Cuentas'}</h2><p class="muted small">${first ? 'Pon el saldo de cada cuenta al día de hoy. Desde aquí la app suma y resta sola.' : 'Puedes cambiar el nombre y el saldo con el que empezaste.'}</p>
-  ${D.accounts.map(a => `<div class="field"><label for="n_${a.id}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${a.color};margin-right:6px"></i>${esc(a.name)} ${esc(a.sub)}</label><div style="display:flex;gap:8px"><input id="n_${a.id}" value="${esc(a.sub)}" aria-label="Nombre corto" style="flex:1"><input id="i_${a.id}" inputmode="decimal" value="${a.init || ''}" placeholder="Saldo Bs" aria-label="Saldo inicial" style="flex:1"></div></div>`).join('')}
+  openSheet(`<h2>¿Cuánto tienes hoy?</h2><p class="muted small">Pon el saldo de cada cuenta al día de hoy. Desde aquí la app suma y resta sola. Luego puedes crear, renombrar o quitar cuentas en Ajustes → Cuentas.</p>
+  ${visAccs().map(a => `<div class="field"><label for="i_${a.id}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${a.color};margin-right:6px"></i>${esc(C.accLabel(a))}</label><input id="i_${a.id}" inputmode="decimal" value="${a.init || ''}" placeholder="Saldo Bs"></div>`).join('')}
   <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveAccounts">Guardar</button></div>`);
 }
 function saveAccounts() {
-  for (const a of D.accounts) { const n = $('#n_' + a.id).value.trim(); const v = parseNum($('#i_' + a.id).value); if (n) a.sub = n; a.init = isNaN(v) ? 0 : C.r2(v); }
+  for (const a of visAccs()) { const v = parseNum($('#i_' + a.id).value); a.init = isNaN(v) ? 0 : C.r2(v); }
   persist(); closeSheet(); render(); toast('Cuentas guardadas.');
 }
 function openSettings() {
-  openSheet(`<h2>Ajustes</h2><div class="field"><label for="sName">Tu nombre</label><input id="sName" value="${esc(D.settings.name || 'Mayda')}"></div>
-  <div class="field"><label for="sPct">Porcentaje del diezmo</label><input id="sPct" inputmode="decimal" value="${D.settings.diezmoPct}"><div class="hint">Se calcula sobre el ingreso real: sueldo + ganancia de las tiendas + intereses de préstamos. Las transferencias y los pagos de capital no cuentan.</div></div>
+  openSheet(`<h2>Tu nombre y el diezmo</h2><div class="field"><label for="sName">Tu nombre</label><input id="sName" value="${esc(D.settings.name || '')}" placeholder="¿Cómo te llamas?"></div>
+  <label class="switch"><input type="checkbox" id="sDiezmo" ${diezmoOn() ? 'checked' : ''}><span><b>Llevar la cuenta del diezmo y las ofrendas</b><small>Suma lo que das y te muestra cuánto falta cada mes.</small></span></label>
+  <div class="field" id="sPctBox" ${diezmoOn() ? '' : 'hidden'}><label for="sPct">Porcentaje del diezmo</label><input id="sPct" inputmode="decimal" value="${D.settings.diezmoPct}"><div class="hint">Se calcula sobre el ingreso real: sueldo + ganancia de los negocios + intereses de préstamos. Las transferencias y los pagos de capital no cuentan.</div></div>
   <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveSettings">Guardar</button></div>`);
 }
 function openHelp() {
   const ex = [['Gasto', 'Gasté 180 en mercadería para dulces del Banco 1'], ['Gasto personal', 'Ayer pagué la luz 120 con el Banco 3'], ['Venta', 'Vendí 350 en bikinis al Banco 1'], ['Venta en efectivo', 'Ventas de dulces 220 en efectivo'], ['Sueldo', 'Me depositaron el sueldo 4200'], ['Transferencia', 'Transferí 2000 del Banco 1 al Banco 2'], ['Retiro', 'Retiré 300 del cajero del Banco 3'], ['Depósito', 'Deposité 800 de las ventas en efectivo al Banco 1'], ['Préstamo', 'Le presté 1500 a Ana Torrez al 5% por 2 meses'], ['Pago de préstamo', 'Rosa me pagó 500 y 100 de interés'], ['Solo interés', 'Carlos me pagó 60 de interés'], ['Diezmo', 'Diezmo 420 del Banco 3'], ['Ofrenda', 'Ofrenda de 50 en efectivo personal']];
   openSheet(`<h2>Frases que entiendo</h2><p class="muted small">Escribe como hablas. Si falta algo (la cuenta, la tienda o el monto) te pregunto antes de guardar. Nada se guarda hasta que tocas Guardar. Puedes dictar con el micrófono del teclado del celular.</p>${ex.map(([k, v]) => `<button class="rowline" style="width:100%;text-align:left" data-ex="${esc(v)}"><span><b style="display:block;font-size:13px;color:var(--muted)">${k}</b>${esc(v)}</span><b>›</b></button>`).join('')}`);
+}
+
+/* ---------- personalizar: cuentas, partes y categorías ---------- */
+const KIND_ACC = [['banco', 'Banco'], ['efectivo', 'Efectivo']];
+const KIND_ACT = [['negocio', 'Negocio'], ['personal', 'Personal'], ['capital', 'Capital']];
+const KIND_HELP = { negocio: 'Sus ventas y gastos se suman como ganancia en Reportes.', personal: 'Tu sueldo y los gastos de tu casa.', capital: 'Gastos del dinero que guardas o prestas (comisiones, etc.).' };
+const usedAcc = id => D.movs.some(m => m.from === id || m.to === id);
+const usedAct = id => D.movs.some(m => m.act === id);
+const listRow = (kind, x, right, sub) => `<button class="rowline" style="width:100%;text-align:left;align-items:center" data-edit="${kind}" data-id="${x.id}"><span style="display:flex;gap:10px;align-items:center"><i style="flex:none;width:14px;height:14px;border-radius:50%;background:${x.color}"></i><span><b style="display:block">${esc(kind === 'acc' ? C.accLabel(x) : x.name)}${x.hidden ? ' <span class="vtag">Oculta</span>' : ''}</b><small class="muted">${esc(sub)}</small></span></span><b>${right}</b></button>`;
+function openAccList() {
+  const bal = C.balances(D);
+  openSheet(`<h2>Cuentas</h2><p class="muted small">Crea todas las que quieras: bancos, billeteras o el efectivo que tienes guardado. Toca una para cambiarla.</p>
+    ${D.accounts.map(a => listRow('acc', a, M(bal[a.id]), a.kind === 'efectivo' ? 'Efectivo' : 'Banco')).join('')}
+    <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cerrar</button><button class="btn main wide" data-act="newAcc">+ Nueva cuenta</button></div>`);
+}
+function openActList() {
+  openSheet(`<h2>Partes</h2><p class="muted small">Separan tu dinero por negocio o actividad. Cada gasto o ingreso se anota en una parte.</p>
+    ${D.acts.map(a => listRow('act', a, '›', (KIND_ACT.find(k => k[0] === a.kind) || ['', ''])[1])).join('')}
+    <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cerrar</button><button class="btn main wide" data-act="newAct">+ Nueva parte</button></div>`);
+}
+let E = null; // editor abierto: { k: 'acc' | 'act', o: copia de lo que se edita, isNew }
+function openEditor(k, id) {
+  const list = k === 'acc' ? D.accounts : D.acts; const old = list.find(x => x.id === id);
+  const used = list.map(x => x.color); const color = C.COLORS.find(c => !used.includes(c)) || C.COLORS[list.length % C.COLORS.length];
+  E = { k, isNew: !old, o: old ? Object.assign({}, old) : (k === 'acc' ? { id: '', name: '', sub: '', kind: 'banco', color, init: 0 } : { id: '', name: '', short: '', kind: 'negocio', color }) };
+  openSheet('<div id="edBox"></div>'); drawEditor();
+}
+function drawEditor() {
+  const box = $('#edBox'); if (!box || !E) return; const o = E.o, acc = E.k === 'acc';
+  // guarda lo escrito antes de volver a dibujar
+  ['edName', 'edSub', 'edInit'].forEach(i => { const el = $('#' + i); if (el) o[{ edName: 'name', edSub: acc ? 'sub' : 'short', edInit: 'init' }[i]] = el.value; });
+  const bal = acc && !E.isNew ? C.balances(D)[o.id] : 0;
+  const used = !E.isNew && (acc ? usedAcc(o.id) : usedAct(o.id) || D.acts.filter(a => a.kind === o.kind).length === 1 && o.kind !== 'negocio');
+  const chips = (f, items) => `<div class="chips">${items.map(([v, l]) => `<button type="button" class="chip ${o[f] === v ? 'on' : ''}" data-e="${f}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = `<h2>${E.isNew ? (acc ? 'Nueva cuenta' : 'Nueva parte') : (acc ? 'Cambiar cuenta' : 'Cambiar parte')}</h2>
+    <div class="field"><label for="edName">Nombre</label><input id="edName" value="${esc(o.name)}" placeholder="${acc ? 'Ej: Banco Unión' : 'Ej: Tienda de ropa'}" maxlength="30"></div>
+    <div class="field"><label for="edSub">${acc ? 'Para qué la usas (opcional)' : 'Nombre corto (opcional)'}</label><input id="edSub" value="${esc(acc ? o.sub : o.short)}" placeholder="${acc ? 'Ej: Ventas, Ahorro, Personal' : 'Ej: Ropa'}" maxlength="20"></div>
+    <div class="field"><span class="lab">Tipo</span>${chips('kind', acc ? KIND_ACC : KIND_ACT)}${acc ? '' : `<div class="hint">${KIND_HELP[o.kind]}</div>`}</div>
+    <div class="field"><span class="lab">Color</span><div class="chips">${C.COLORS.map(c => `<button type="button" class="chip" data-e="color" data-v="${c}" aria-label="Color" style="width:40px;padding:0;justify-content:center;background:${c};border-color:${o.color === c ? 'var(--ink)' : c};box-shadow:${o.color === c ? '0 0 0 3px var(--bg) inset' : 'none'}"></button>`).join('')}</div></div>
+    ${acc ? `<div class="field"><label for="edInit">Saldo con el que empezaste (Bs)</label><input id="edInit" inputmode="decimal" value="${esc(o.init || '')}" placeholder="0"><div class="hint">El saldo de hoy se calcula solo: este saldo + lo que entró − lo que salió.</div></div>` : ''}
+    ${E.isNew ? '' : `<div class="btns">${!acc || !bal || o.hidden ? `<button class="btn wide" data-act="hideEd">${o.hidden ? 'Mostrar otra vez' : 'Ocultar'}</button>` : ''}${used ? '' : '<button class="btn danger wide" data-act="delEd">Eliminar</button>'}</div>
+      <div class="hint">${acc && bal && !o.hidden ? 'Para ocultarla, primero deja su saldo en cero (pasa el dinero a otra cuenta). ' : ''}${used ? 'Tiene movimientos guardados, por eso no se puede eliminar; puedes ocultarla y deja de aparecer al anotar.' : ''}</div>`}
+    <div class="sheetbtns"><button class="btn wide" data-act="${acc ? 'accounts' : 'acts'}">Volver</button><button class="btn main wide" data-act="saveEd">Guardar</button></div>`;
+}
+function saveEditor() {
+  drawEditor(); const o = E.o, acc = E.k === 'acc', list = acc ? D.accounts : D.acts;
+  const name = String(o.name || '').trim();
+  if (!name) { toast('Escribe un nombre.'); $('#edName').focus(); return; }
+  const same = list.find(x => x.id !== o.id && C.norm(acc ? C.accLabel(Object.assign({}, x)) : x.name) === C.norm(acc ? C.accLabel({ name, sub: String(o.sub || '').trim() }) : name));
+  if (same) { toast('Ya tienes una con ese nombre.'); return; }
+  const clean = acc ? { name, sub: String(o.sub || '').trim(), kind: o.kind, color: o.color, init: isNaN(parseNum(o.init)) ? 0 : C.r2(parseNum(o.init)) }
+    : { name, short: String(o.short || '').trim() || name, kind: o.kind, color: o.color };
+  if (E.isNew) list.push(Object.assign({ id: C.uid() }, clean)); else Object.assign(list.find(x => x.id === o.id), clean);
+  persist(); const back = acc ? openAccList : openActList; E = null; render(); back(); toast('Guardado.');
+}
+function hideEditor() {
+  const list = E.k === 'acc' ? D.accounts : D.acts; const x = list.find(y => y.id === E.o.id);
+  if (!x.hidden && E.k === 'acc' && C.balances(D)[x.id]) return;
+  if (!x.hidden && list.filter(y => !y.hidden).length === 1) { toast('Necesitas al menos una visible.'); return; }
+  x.hidden = !x.hidden; persist(); render(); const back = E.k === 'acc' ? openAccList : openActList; E = null; back(); toast(x.hidden ? 'Oculta. La ves otra vez desde aquí.' : 'Visible otra vez.');
+}
+async function deleteEditor() {
+  const k = E.k, id = E.o.id, list = k === 'acc' ? D.accounts : D.acts;
+  if (list.length === 1) { toast('Necesitas al menos una.'); return; }
+  sheetClose = null; closeSheet();
+  const ok = await ask('¿Eliminar?', `Se elimina “${esc(E ? E.o.name : '')}”. No tiene movimientos guardados.`, 'Eliminar', true);
+  if (ok) { const i = list.findIndex(x => x.id === id); if (i >= 0) list.splice(i, 1); persist(); render(); toast('Eliminada.'); }
+  E = null; (k === 'acc' ? openAccList : openActList)();
+}
+function openCats() {
+  const sec = (t, title) => `<h3 style="margin:16px 0 8px">${title}</h3><div class="chips">${D.cats[t].map(c => `<span class="chip">${esc(c)}<button type="button" data-catdel="${esc(c)}" data-t="${t}" aria-label="Quitar ${esc(c)}" style="margin-left:4px;font-size:18px;line-height:1;color:var(--muted)">×</button></span>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="cat_${t}" data-catnew="${t}" placeholder="Nueva categoría" maxlength="24" style="flex:1;border:1.5px solid var(--line);border-radius:14px;padding:11px 14px;font-size:16px;background:var(--bg)"><button class="btn" data-act="addCat" data-t="${t}">Agregar</button></div>`;
+  openSheet(`<h2>Categorías</h2><p class="muted small">Quitar una categoría no cambia los movimientos que ya anotaste con ella.</p>${sec('gasto', 'De gastos')}${sec('ingreso', 'De ingresos')}
+    <div class="sheetbtns"><button class="btn main wide" data-act="cancel">Listo</button></div>`);
+}
+function addCat(t) {
+  const inp = $('#cat_' + t); const v = (inp.value || '').trim().replace(/\s+/g, ' ');
+  if (!v) { inp.focus(); return; }
+  const name = v[0].toUpperCase() + v.slice(1);
+  if (D.cats[t].some(c => C.norm(c) === C.norm(name))) { toast('Esa categoría ya existe.'); return; }
+  D.cats[t].push(name); persist(); openCats(); toast(`Agregada: ${name}`); const again = $('#cat_' + t); if (again) again.focus();
+}
+function delCat(t, c) {
+  if (D.cats[t].length === 1) { toast('Necesitas al menos una categoría.'); return; }
+  D.cats[t] = D.cats[t].filter(x => x !== c); persist(); openCats(); toast(`Quitada: ${c}`);
 }
 
 /* ---------- PIN y huella ---------- */
@@ -1419,6 +1517,9 @@ document.addEventListener('click', async e => {
     if (k === 'act' && F.m.type === 'ingreso' && ['bikinis', 'dulces'].includes(v) && !F.m.cat) F.m.cat = 'Ventas';
     drawForm(); return;
   }
+  if (ds.edit) { openEditor(ds.edit, ds.id); return; }
+  if (ds.e && E) { E.o[ds.e] = ds.v; drawEditor(); return; }
+  if (ds.catdel) { delCat(ds.t, ds.catdel); return; }
   switch (ds.act) {
     case 'cancel': closeSheet(); break;
     case 'saveForm': saveForm(); break;
@@ -1431,10 +1532,18 @@ document.addEventListener('click', async e => {
     case 'pinNew': closeSheet(); pinNew(); break;
     case 'pinOff': D.settings.pinHash = null; D.settings.bioId = null; persist(); closeSheet(); render(); toast('PIN quitado.'); break;
     case 'bio': setupBio(); break;
-    case 'accounts': openAccounts(false); break;
+    case 'accounts': openAccList(); break;
+    case 'acts': openActList(); break;
+    case 'cats': openCats(); break;
+    case 'newAcc': openEditor('acc', ''); break;
+    case 'newAct': openEditor('act', ''); break;
+    case 'saveEd': saveEditor(); break;
+    case 'hideEd': hideEditor(); break;
+    case 'delEd': deleteEditor(); break;
+    case 'addCat': addCat(ds.t); break;
     case 'saveAccounts': saveAccounts(); break;
     case 'settings': openSettings(); break;
-    case 'saveSettings': { const p = parseNum($('#sPct').value); D.settings.name = $('#sName').value.trim() || 'Mayda'; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
+    case 'saveSettings': { const p = parseNum($('#sPct').value); D.settings.name = $('#sName').value.trim(); D.settings.diezmoOn = $('#sDiezmo').checked; if (!isNaN(p) && p >= 0 && p <= 100) D.settings.diezmoPct = p; persist(); closeSheet(); render(); toast('Ajustes guardados.'); break; }
     case 'help': openHelp(); break;
     case 'tour': showTour(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
@@ -1445,7 +1554,11 @@ document.addEventListener('input', e => {
   if (k && F) { F.m[k] = e.target.value; F.guessed = F.guessed.filter(x => x !== k); if (k === 'date' && F.m.type === 'prestamo' && !F.m.due) { } }
   if (e.target.id === 'movQ') { UI.movQ = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#movQ'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) { } }
 });
-document.addEventListener('change', e => { if (e.target.id === 'showVoid') { UI.showVoid = e.target.checked; render(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'showVoid') { UI.showVoid = e.target.checked; render(); }
+  if (e.target.id === 'sDiezmo') $('#sPctBox').hidden = !e.target.checked;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.catnew) { e.preventDefault(); addCat(e.target.dataset.catnew); } });
 document.addEventListener('submit', e => { if (e.target.id === 'askForm') { e.preventDefault(); fromText($('#askText').value); } });
 document.addEventListener('keydown', e => {
   if (e.target.id === 'askText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fromText(e.target.value); }
