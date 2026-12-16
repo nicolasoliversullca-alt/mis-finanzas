@@ -848,7 +848,7 @@ function viewInicio() {
     <svg class="deco" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="8"/><circle cx="50" cy="50" r="24" fill="#fff"/></svg>
     <div class="hi"><span>Hola, ${esc(D.settings.name || 'Mayda')}</span><span>${d.getDate()} de ${mName}</span></div>
     <h1 class="big num">${M(total)}</h1>
-    <div class="lbl">es lo que tienes hoy en tus cuentas y en efectivo</div>
+    <div class="lbl">Resumen de hoy</div>
     <div class="pills"><button class="pill" data-go="prestamos">Te deben ${M(owed)}</button><button class="pill" data-go="reportes">Ganancia de ${mName}: ${M(s.gananciaReal)}</button></div>
   </section>
   <form class="ask" id="askForm">
@@ -986,7 +986,7 @@ function viewReportes() {
 function viewMas() {
   const lb = D.settings.lastBackup;
   const item = (act, title, sub) => `<button class="item" data-act="${act}"><span><b>${title}</b><span>${sub}</span></span><em>›</em></button>`;
-  return `<header class="pagehead"><h1>Más</h1><p>Respaldo, seguridad y ajustes.</p></header>
+  return `<header class="pagehead"><h1>Ajustes</h1><p>Personaliza la app, tu respaldo y tu seguridad.</p></header>
   <div class="wrap">
     <h2>Tus datos</h2>
     <div class="note">Tus datos se guardan solo en este celular, dentro de la app. Nadie más los ve. Guarda un respaldo cada semana (en Google Drive o por WhatsApp a ti misma) por si cambias o pierdes el celular.${canSave ? '' : ' <b>Ahora mismo no se pueden guardar cambios en esta vista.</b>'}</div>
@@ -1286,7 +1286,7 @@ const TOUR = [
   { view: 'movimientos', target: '#tabs [data-go=movimientos]', title: 'Movimientos', text: 'Todo lo que entró, salió o se movió, por mes. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
   { view: 'prestamos', target: '.pagehead .btns', title: 'Préstamos', text: 'Con Nuevo préstamo anotas a quién le prestas, el interés y hasta cuándo. Cuando te pagan, toca Registrar un pago: la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
   { view: 'reportes', target: '.kpi', title: 'Reportes', text: 'La ganancia real del mes o del año, separada por tienda, en qué se fue el dinero y cuánto llevas de diezmo. Se puede guardar en PDF o para Excel.' },
-  { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Cada semana toca aquí y mándate el archivo por WhatsApp o a Drive. Aquí en Más también pones tu PIN y vuelves a ver esta guía.' },
+  { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Cada semana toca aquí y mándate el archivo por WhatsApp o a Drive. Aquí en Ajustes también pones tu PIN y vuelves a ver esta guía.' },
 ];
 let tourStep = 0, tourFrom = 'inicio';
 function tourSeen() { try { return +localStorage.getItem(TOUR_KEY) >= TOUR_VERSION; } catch (e) { return true; } }
@@ -1340,7 +1340,7 @@ function endTour(skipped) {
   try { localStorage.setItem(TOUR_KEY, String(TOUR_VERSION)); } catch (e) { }
   $('#tour').classList.remove('open'); $('#tour').innerHTML = ''; document.body.style.overflow = '';
   setView(tourFrom);
-  if (skipped) toast('Puedes ver la guía cuando quieras en Más.');
+  if (skipped) toast('Puedes ver la guía cuando quieras en Ajustes.');
 }
 window.addEventListener('resize', () => { if ($('#tour').classList.contains('open')) placeTour(); });
 
@@ -1348,7 +1348,7 @@ window.addEventListener('resize', () => { if ($('#tour').classList.contains('ope
 function render() {
   const v = UI.view;
   $('#view').innerHTML = v === 'inicio' ? viewInicio() : v === 'movimientos' ? viewMovs() : v === 'prestamos' ? viewPrestamos() : v === 'reportes' ? viewReportes() : viewMas();
-  $('#tabs').innerHTML = [['inicio', 'Inicio'], ['movimientos', 'Movimientos'], ['prestamos', 'Préstamos'], ['reportes', 'Reportes'], ['mas', 'Más']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-go="${k}" aria-label="${l}">${ICON[k]}<span>${l}</span></button>`).join('');
+  $('#tabs').innerHTML = [['inicio', 'Inicio'], ['movimientos', 'Movimientos'], ['prestamos', 'Préstamos'], ['reportes', 'Reportes'], ['mas', 'Ajustes']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-go="${k}" aria-label="${l}">${ICON[k]}<span>${l}</span></button>`).join('');
 }
 
 /* ---------- eventos ---------- */
