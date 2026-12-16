@@ -24,7 +24,11 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
   datos. Para mostrarla de nuevo a todos en una versión futura, subir `TOUR_VERSION` en `ui.js`.
 - **Bienvenida:** si no hay nombre guardado, pregunta el nombre y pide elegir un PIN (quien ya tenía PIN solo pone
   el nombre). Después saluda por el nombre.
-- **Respaldo** JSON (guardar y cargar), **PIN** de 4 números y **huella** opcional (WebAuthn).
+- **Respaldo** JSON: "Guardar en el teléfono" (descarga) o "Guardar en Drive" (menú de compartir; si el celular no
+  lo tiene, descarga y explica cómo subirlo). **Recordatorio** al abrir la app según `settings.backupEvery`
+  (`diario`, `semanal` o `nunca`; elegido en Ajustes). "Más tarde" lo pospone un día (clave `mayda-finanzas-recordatorio`).
+  Cargar un respaldo cuenta como respaldo guardado.
+- **PIN** de 4 números y **huella** opcional (WebAuthn).
 - **Apariencia** (Ajustes): claro, oscuro o automático por hora (por defecto oscuro de 19:00 a 07:00). Se guarda en
   `localStorage` con la clave `mayda-finanzas-tema`; `shell.html` la aplica antes de dibujar y `ui.js` la revisa cada minuto.
 - **Ojo de privacidad** en Inicio: pone borrosos los montos. Clave `mayda-finanzas-ojo`.
@@ -39,7 +43,8 @@ pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ve
 
 La app pasa a ser para el **público general** (ya no solo para Mayda), con estilo visual **"glassy"** (vidrio
 translúcido; la maqueta aprobada está en `Mis_finanzas_estilo_glassy.pdf` fuera del repositorio).
-Hecho: puntos 1 y 2 (personalización completa, bienvenida, lector de frases, diseño glassy, Apariencia y ojo).
+Hecho: puntos 1 y 2 (personalización completa, bienvenida, lector de frases, diseño glassy, Apariencia y ojo) y el
+respaldo con recordatorio del punto 3.
 
 En este orden:
 1. **Personalización:** en Ajustes crear, renombrar y ocultar cuentas (banco o efectivo); editar partes (las de

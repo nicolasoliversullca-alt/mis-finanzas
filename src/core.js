@@ -54,7 +54,7 @@ const Core = (() => {
     return {
       v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
       cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
-      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, sample: false, created: Date.now() },
+      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
     };
   }
 
@@ -75,7 +75,16 @@ const Core = (() => {
     for (const k of ['gasto', 'ingreso']) if (!Array.isArray(data.cats[k])) data.cats[k] = CATS[k].slice();
     if (data.settings.diezmoOn === undefined) data.settings.diezmoOn = false;
     if (data.settings.name === undefined) data.settings.name = '';
+    if (!BACKUP_DAYS.hasOwnProperty(data.settings.backupEvery)) data.settings.backupEvery = 'semanal';
     return data;
+  }
+  /* Recordatorio de respaldo: cada cuántos días toca (nunca = no recuerda) */
+  const BACKUP_DAYS = { diario: 1, semanal: 7, nunca: 0 };
+  function backupDue(data, now) {
+    const days = BACKUP_DAYS[data.settings.backupEvery] === undefined ? 7 : BACKUP_DAYS[data.settings.backupEvery];
+    if (!days || data.settings.sample || !data.movs.length) return false;
+    const lb = data.settings.lastBackup;
+    return !lb || now - lb >= days * 864e5 - 36e5; // una hora de margen: "cada día" no depende del minuto exacto
   }
 
   const accLabel = a => a ? (a.sub ? `${a.name} ${a.sub}` : a.name) : '';
@@ -171,7 +180,7 @@ const Core = (() => {
     const s = summary(data, today.slice(0, 7));
     if (data.settings.diezmoOn && s.diezmoFalta > 0 && s.ingresoReal > 0) out.push({ kind: 'info', text: `Diezmo de ${MONTHS[parseYmd(today).getMonth()]}: faltan ${money(s.diezmoFalta)} de ${money(s.diezmoSugerido)}.`, go: 'reportes' });
     const lb = data.settings.lastBackup;
-    if (data.movs.length && (!lb || Date.now() - lb > 7 * 864e5)) out.push({ kind: 'info', text: lb ? 'Tu último respaldo tiene más de una semana.' : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
+    if (backupDue(data, Date.now())) out.push({ kind: 'info', text: lb ? (data.settings.backupEvery === 'diario' ? 'Hoy todavía no guardaste tu respaldo.' : 'Tu último respaldo tiene más de una semana.') : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
     return out;
   }
 
@@ -585,7 +594,7 @@ const Core = (() => {
     return obj && (obj.v === 1 || obj.v === 2) && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
   }
 
-  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
+  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
     emptyData, active, balances, loanInfo, loansInfo, summary, monthSeries, alerts, missing, save, annul, historyOf, describe,
     parse, sampleData, csv, validBackup, norm };
 })();

@@ -263,6 +263,9 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .kv b .neg{color:var(--neg)}.kv b .pos{color:var(--pos)}
 
 
+/* respaldo */
+.bkbtns{display:grid;gap:10px;margin:14px 0 8px}.bkbtns .btn{min-height:54px;font-size:16.5px}
+.linkbtn{display:block;margin:12px auto 0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;min-height:40px}
 /* apariencia */
 .looks{display:grid;gap:8px;margin:6px 0 14px}
 .look{display:block;text-align:left;padding:14px 16px;border-radius:18px;background:var(--card);border:2px solid transparent}
@@ -318,6 +321,8 @@ body{min-height:100vh;background-color:var(--page);background-image:radial-gradi
 /* hoja inferior y guía */
 .scrim{background:rgba(30,10,20,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .sheet{background:var(--glass2);border-radius:32px 32px 0 0;border-bottom:0}
+.sheetbtns{background:transparent;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);margin-left:-18px;margin-right:-18px;padding:10px 18px}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.sheetbtns{background:var(--glass2)}}
 .tip{background:var(--glass2);border-radius:26px}
 .tip::before{background:var(--glass2)}
 /* bloqueo con PIN y bienvenida */
@@ -407,7 +412,7 @@ const Core = (() => {
     return {
       v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
       cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
-      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, sample: false, created: Date.now() },
+      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
     };
   }
 
@@ -428,7 +433,16 @@ const Core = (() => {
     for (const k of ['gasto', 'ingreso']) if (!Array.isArray(data.cats[k])) data.cats[k] = CATS[k].slice();
     if (data.settings.diezmoOn === undefined) data.settings.diezmoOn = false;
     if (data.settings.name === undefined) data.settings.name = '';
+    if (!BACKUP_DAYS.hasOwnProperty(data.settings.backupEvery)) data.settings.backupEvery = 'semanal';
     return data;
+  }
+  /* Recordatorio de respaldo: cada cuántos días toca (nunca = no recuerda) */
+  const BACKUP_DAYS = { diario: 1, semanal: 7, nunca: 0 };
+  function backupDue(data, now) {
+    const days = BACKUP_DAYS[data.settings.backupEvery] === undefined ? 7 : BACKUP_DAYS[data.settings.backupEvery];
+    if (!days || data.settings.sample || !data.movs.length) return false;
+    const lb = data.settings.lastBackup;
+    return !lb || now - lb >= days * 864e5 - 36e5; // una hora de margen: "cada día" no depende del minuto exacto
   }
 
   const accLabel = a => a ? (a.sub ? `${a.name} ${a.sub}` : a.name) : '';
@@ -524,7 +538,7 @@ const Core = (() => {
     const s = summary(data, today.slice(0, 7));
     if (data.settings.diezmoOn && s.diezmoFalta > 0 && s.ingresoReal > 0) out.push({ kind: 'info', text: `Diezmo de ${MONTHS[parseYmd(today).getMonth()]}: faltan ${money(s.diezmoFalta)} de ${money(s.diezmoSugerido)}.`, go: 'reportes' });
     const lb = data.settings.lastBackup;
-    if (data.movs.length && (!lb || Date.now() - lb > 7 * 864e5)) out.push({ kind: 'info', text: lb ? 'Tu último respaldo tiene más de una semana.' : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
+    if (backupDue(data, Date.now())) out.push({ kind: 'info', text: lb ? (data.settings.backupEvery === 'diario' ? 'Hoy todavía no guardaste tu respaldo.' : 'Tu último respaldo tiene más de una semana.') : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
     return out;
   }
 
@@ -938,7 +952,7 @@ const Core = (() => {
     return obj && (obj.v === 1 || obj.v === 2) && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
   }
 
-  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
+  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
     emptyData, active, balances, loanInfo, loansInfo, summary, monthSeries, alerts, missing, save, annul, historyOf, describe,
     parse, sampleData, csv, validBackup, norm };
 })();
@@ -1168,6 +1182,7 @@ function viewMas() {
     <div class="note">Tus datos se guardan solo en este celular, dentro de la app. Nadie más los ve. Guarda un respaldo seguido (en tu teléfono o en Google Drive) por si cambias o pierdes el celular.${canSave ? '' : ' <b>Ahora mismo no se pueden guardar cambios en esta vista.</b>'}</div>
     <div class="menu">
       ${item('backup', 'Guardar respaldo', lb ? 'Último: ' + new Date(lb).toLocaleDateString('es-BO') : 'Nunca guardaste uno')}
+      ${item('every', 'Recordatorio de respaldo', (EVERY.find(x => x[0] === D.settings.backupEvery) || EVERY[1])[1])}
       ${item('restore', 'Cargar un respaldo', 'Recupera tus datos desde un archivo de respaldo')}
       ${item('csv', 'Descargar movimientos para Excel', 'Archivo que se abre en Excel o Google Sheets')}
       ${item('pdf', 'Reporte en PDF', 'Desde Reportes eliges el mes o el año')}
@@ -1343,20 +1358,71 @@ function download(name, text, mime) {
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
 }
+/* Respaldo: la persona elige guardarlo en el teléfono (descarga) o en Drive (menú de compartir del celular).
+   El navegador no deja guardar archivos sin un toque, por eso el recordatorio siempre pide ese toque. */
+const REMIND_KEY = 'mayda-finanzas-recordatorio'; // cuándo tocó "Más tarde" (aparte de los datos)
+const backupName = () => `respaldo-mis-finanzas-${todayStr()}.json`;
+const lastBackupText = () => D.settings.lastBackup ? 'Último respaldo: ' + C.fmtDateLong(C.ymd(new Date(D.settings.lastBackup))) + '.' : 'Todavía no guardaste ningún respaldo.';
+function backupDone(msg) { D.settings.lastBackup = Date.now(); persist(); render(); toast(msg); }
+function backupBtns() { return `<div class="bkbtns"><button class="btn main wide" data-act="bkPhone">📱 Guardar en el teléfono</button><button class="btn wide" data-act="bkDrive">☁️ Guardar en Drive</button></div>`; }
 function backup() {
-  const name = `respaldo-mis-finanzas-${todayStr()}.json`;
-  const ok = download(name, JSON.stringify(D, null, 1), 'application/json');
-  if (ok) { D.settings.lastBackup = Date.now(); persist(); render(); toast('Respaldo descargado. Guárdalo en Drive o mándatelo por WhatsApp.'); }
+  openSheet(`<h2>Guardar respaldo</h2><p class="muted">${lastBackupText()} El respaldo es un archivo con todos tus datos. Si cambias o pierdes el celular, lo cargas y recuperas todo.</p>${backupBtns()}
+  <div class="hint">En Drive queda guardado aunque pierdas el celular. Al tocar “Guardar en Drive” se abre el menú de compartir: elige <b>Drive</b>.</div>
+  <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cerrar</button></div>`);
+}
+function bkPhone() {
+  sheetClose = null; closeSheet();
+  if (download(backupName(), JSON.stringify(D, null, 1), 'application/json')) backupDone('Respaldo guardado en el teléfono (carpeta Descargas).');
+}
+async function bkDrive() {
+  const text = JSON.stringify(D, null, 1);
+  let file = null;
+  try {
+    const opts = [new File([text], backupName(), { type: 'application/json' }), new File([text], backupName().replace(/\.json$/, '.txt'), { type: 'text/plain' })];
+    file = opts.find(f => navigator.canShare && navigator.canShare({ files: [f] })) || null;
+  } catch (e) { file = null; }
+  if (!file || inFrame) {
+    sheetClose = null; closeSheet();
+    if (download(backupName(), text, 'application/json')) {
+      backupDone('Respaldo descargado.');
+      openSheet(`<h2>Súbelo a Drive</h2><p>Este celular no deja mandar el archivo directo a Drive. Ya quedó descargado; para subirlo:</p><ol><li>Abre la app <b>Google Drive</b>.</li><li>Toca <b>+</b> y luego <b>Subir</b>.</li><li>Busca en <b>Descargas</b> el archivo <b>${esc(backupName())}</b>.</li></ol><div class="sheetbtns"><button class="btn main wide" data-act="cancel">Entendido</button></div>`);
+    }
+    return;
+  }
+  try {
+    await navigator.share({ files: [file], title: 'Respaldo de Mis finanzas' });
+    sheetClose = null; closeSheet(); backupDone('Respaldo enviado. Revisa que esté en tu Drive.');
+  } catch (e) {
+    if (e && e.name === 'AbortError') toast('No se guardó. Puedes intentar otra vez.');
+    else toast('No se pudo abrir el menú. Usa “Guardar en el teléfono”.');
+  }
+}
+/* aviso al abrir la app cuando ya toca guardar (según Ajustes: cada día, cada semana o nunca) */
+function maybeRemind() {
+  if (!C.backupDue(D, Date.now())) return;
+  let later = 0; try { later = +localStorage.getItem(REMIND_KEY) || 0; } catch (e) { }
+  if (Date.now() - later < 20 * 36e5) return; // "Más tarde": vuelve a preguntar al día siguiente
+  if ($('#sheet').classList.contains('open') || $('#tour').classList.contains('open') || $('#lock').classList.contains('open')) return;
+  openSheet(`<h2>Hora de guardar tu respaldo</h2><p>${lastBackupText()} Toma un momento y tus datos quedan a salvo aunque pierdas el celular.</p>${backupBtns()}
+  <div class="sheetbtns"><button class="btn wide" data-act="bkLater">Más tarde</button></div>
+  <button class="linkbtn" data-act="bkEvery">Cambiar cada cuánto me lo recuerda</button>`, remindLater);
+}
+function remindLater() { try { localStorage.setItem(REMIND_KEY, String(Date.now())); } catch (e) { } }
+const EVERY = [['diario', 'Cada día', 'Para quien anota mucho todos los días'], ['semanal', 'Cada semana', 'Lo recomendado'], ['nunca', 'Nunca', 'No te lo recuerda (puedes guardar cuando quieras)']];
+function openEvery() {
+  const cur = D.settings.backupEvery;
+  openSheet(`<h2>Recordatorio de respaldo</h2><p class="muted">Al abrir la app, te avisa cuando toca guardar tu respaldo.</p><div class="looks" role="radiogroup" aria-label="Cada cuánto">${EVERY.map(([k, l, d]) => `<button type="button" class="look ${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-every="${k}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+  <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveEvery">Guardar</button></div>`);
 }
 function restore() {
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,.txt,text/plain';
   inp.onchange = () => {
     const f = inp.files[0]; if (!f) return; const rd = new FileReader();
     rd.onload = async () => {
       let obj; try { obj = JSON.parse(rd.result); } catch (e) { obj = null; }
       if (!C.validBackup(obj)) { toast('Ese archivo no es un respaldo de esta app.'); return; }
       const ok = await ask('¿Cargar este respaldo?', `Tus datos actuales (${D.movs.length} movimientos) se reemplazan por los del respaldo (${obj.movs.length} movimientos). Esto no se puede deshacer.`, 'Cargar respaldo', true);
-      if (ok) { D = C.migrate(obj); persist(); render(); toast('Respaldo cargado.'); }
+      if (ok) { D = C.migrate(obj); D.settings.lastBackup = Date.now(); persist(); render(); toast('Respaldo cargado.'); } // sus datos ya están en ese archivo
     };
     rd.readAsText(f);
   };
@@ -1514,7 +1580,7 @@ function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = 
 /* ---------- bienvenida ----------
    La primera vez (o si todavía no hay nombre guardado) pregunta el nombre y pide elegir un PIN.
    Quien ya tenía PIN solo escribe su nombre. Después sale la guía. */
-function afterOpen() { if (!D.settings.name) showWelcome(); else maybeTour(); }
+function afterOpen() { if (!D.settings.name) showWelcome(); else if (!tourSeen()) maybeTour(); else maybeRemind(); }
 const cap = x => x.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 function showWelcome() {
   if ($('#sheet').classList.contains('open')) { sheetClose = null; closeSheet(); }
@@ -1590,7 +1656,7 @@ const TOUR = [
   { view: 'movimientos', target: '#tabs [data-go=movimientos]', title: 'Movimientos', text: 'Todo lo que entró, salió o se movió, por mes. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
   { view: 'prestamos', target: '.pagehead .btns', title: 'Préstamos', text: 'Con Nuevo préstamo anotas a quién le prestas, el interés y hasta cuándo. Cuando te pagan, toca Registrar un pago: la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
   { view: 'reportes', target: '.kpi', title: 'Reportes', text: 'La ganancia real del mes o del año, separada por tienda, en qué se fue el dinero y cuánto llevas de diezmo. Se puede guardar en PDF o para Excel.' },
-  { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Cada semana toca aquí y mándate el archivo por WhatsApp o a Drive. Aquí en Ajustes también pones tu PIN y vuelves a ver esta guía.' },
+  { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Toca aquí para guardar un respaldo en el teléfono o en Drive; la app te avisa cuando toca. Aquí en Ajustes también pones tu PIN y vuelves a ver esta guía.' },
 ];
 let tourStep = 0, tourFrom = 'inicio';
 function tourSeen() { try { return +localStorage.getItem(TOUR_KEY) >= TOUR_VERSION; } catch (e) { return true; } }
@@ -1730,6 +1796,7 @@ document.addEventListener('click', async e => {
   if (ds.edit) { openEditor(ds.edit, ds.id); return; }
   if (ds.e && E) { E.o[ds.e] = ds.v; drawEditor(); return; }
   if (ds.catdel) { delCat(ds.t, ds.catdel); return; }
+  if (ds.every) { document.querySelectorAll('.look').forEach(b => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); return; }
   if (ds.look) { document.querySelectorAll('.look').forEach(b => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('#lookHours').hidden = ds.look !== 'auto'; return; }
   switch (ds.act) {
     case 'cancel': closeSheet(); break;
@@ -1759,6 +1826,12 @@ document.addEventListener('click', async e => {
     case 'tour': showTour(); break;
     case 'eye': toggleEye(); break;
     case 'look': openLook(); break;
+    case 'bkPhone': bkPhone(); break;
+    case 'bkDrive': bkDrive(); break;
+    case 'bkLater': sheetClose = null; closeSheet(); remindLater(); toast('Te lo recuerdo mañana.'); break;
+    case 'bkEvery': sheetClose = null; closeSheet(); remindLater(); openEvery(); break;
+    case 'every': openEvery(); break;
+    case 'saveEvery': { const on = $('.look.on'); D.settings.backupEvery = on ? on.dataset.every : 'semanal'; persist(); closeSheet(); render(); toast(D.settings.backupEvery === 'nunca' ? 'Listo: no te lo recuerdo.' : `Listo: te lo recuerdo ${D.settings.backupEvery === 'diario' ? 'cada día' : 'cada semana'}.`); break; }
     case 'saveLook': saveLook(); break;
     case 'copyDl': { const ta = $('#dlText'); try { await navigator.clipboard.writeText(ta.value); toast('Copiado.'); } catch (er) { ta.select(); toast('Selecciona el texto y cópialo.'); } break; }
   }
