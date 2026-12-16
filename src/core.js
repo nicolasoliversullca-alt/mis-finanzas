@@ -1,17 +1,19 @@
 /* Lógica pura de la app (sin pantalla). Se prueba en node. */
 const Core = (() => {
   const ACCOUNTS = [
-    { id: 'b1', name: 'Banco 1', sub: 'Ventas', color: '#ff4a1c', init: 0 },
-    { id: 'b2', name: 'Banco 2', sub: 'Capital', color: '#0f9d6b', init: 0 },
-    { id: 'b3', name: 'Banco 3', sub: 'Personal', color: '#4f46e5', init: 0 },
-    { id: 'en', name: 'Efectivo', sub: 'Negocios', color: '#e8457f', init: 0 },
-    { id: 'ep', name: 'Efectivo', sub: 'Personal', color: '#f2a900', init: 0 },
+    { id: 'b1', name: 'Banco 1', sub: 'Ventas', color: '#ff4a1c', init: 0, kind: 'banco' },
+    { id: 'b2', name: 'Banco 2', sub: 'Capital', color: '#0f9d6b', init: 0, kind: 'banco' },
+    { id: 'b3', name: 'Banco 3', sub: 'Personal', color: '#4f46e5', init: 0, kind: 'banco' },
+    { id: 'en', name: 'Efectivo', sub: 'Negocios', color: '#e8457f', init: 0, kind: 'efectivo' },
+    { id: 'ep', name: 'Efectivo', sub: 'Personal', color: '#f2a900', init: 0, kind: 'efectivo' },
   ];
+  /* Colores para las cuentas y partes nuevas */
+  const COLORS = ['#ff4a1c', '#0f9d6b', '#4f46e5', '#e8457f', '#f2a900', '#15a3c7', '#8a5cf6', '#6b625c', '#d4370c', '#2f855a'];
   const ACTS = [
-    { id: 'bikinis', name: 'Tienda de bikinis', short: 'Bikinis', color: '#ff4a1c' },
-    { id: 'dulces', name: 'Tienda de dulces', short: 'Dulces', color: '#e8457f' },
-    { id: 'personal', name: 'Personal', short: 'Personal', color: '#4f46e5' },
-    { id: 'capital', name: 'Capital', short: 'Capital', color: '#0f9d6b' },
+    { id: 'bikinis', name: 'Tienda de bikinis', short: 'Bikinis', color: '#ff4a1c', kind: 'negocio' },
+    { id: 'dulces', name: 'Tienda de dulces', short: 'Dulces', color: '#e8457f', kind: 'negocio' },
+    { id: 'personal', name: 'Personal', short: 'Personal', color: '#4f46e5', kind: 'personal' },
+    { id: 'capital', name: 'Capital', short: 'Capital', color: '#0f9d6b', kind: 'capital' },
   ];
   const CATS = {
     gasto: ['Mercadería', 'Alquiler', 'Servicios', 'Envíos', 'Publicidad', 'Ayudantes', 'Comida', 'Transporte',
@@ -46,12 +48,39 @@ const Core = (() => {
   const fmtDate = s => { const d = parseYmd(s); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
   const fmtDateLong = s => { const d = parseYmd(s); return `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`; };
 
+  /* Versión 2 de los datos: las cuentas, las partes y las categorías se guardan con los datos de cada persona,
+     así cada quien las crea, renombra y oculta a su gusto. */
   function emptyData() {
     return {
-      v: 1, accounts: ACCOUNTS.map(a => ({ ...a })), movs: [], loans: [],
-      settings: { diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, sample: false, created: Date.now() },
+      v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
+      cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
+      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, sample: false, created: Date.now() },
     };
   }
+
+  /* Convierte datos viejos (v1) a v2 sin perder nada. Quien ya tenía la app conserva sus cuentas,
+     sus partes y el diezmo activado. También completa lo que falte en datos v2. */
+  function migrate(data) {
+    if (data.v === 1) {
+      data.accounts.forEach(a => { if (!a.kind) a.kind = /^e/.test(a.id) ? 'efectivo' : 'banco'; });
+      data.acts = ACTS.map(a => ({ ...a }));
+      data.cats = { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() };
+      data.settings.diezmoOn = true;
+      if (data.settings.name === undefined) data.settings.name = '';
+      data.v = 2;
+    }
+    data.accounts.forEach(a => { if (!a.kind) a.kind = 'banco'; if (a.sub === undefined) a.sub = ''; });
+    if (!Array.isArray(data.acts) || !data.acts.length) data.acts = ACTS.map(a => ({ ...a }));
+    if (!data.cats || typeof data.cats !== 'object') data.cats = {};
+    for (const k of ['gasto', 'ingreso']) if (!Array.isArray(data.cats[k])) data.cats[k] = CATS[k].slice();
+    if (data.settings.diezmoOn === undefined) data.settings.diezmoOn = false;
+    if (data.settings.name === undefined) data.settings.name = '';
+    return data;
+  }
+
+  const accLabel = a => a ? (a.sub ? `${a.name} ${a.sub}` : a.name) : '';
+  const shown = list => list.filter(x => !x.hidden);
+  const actOfKind = (data, kind) => (shown(data.acts).find(a => a.kind === kind) || data.acts.find(a => a.kind === kind) || {}).id || '';
 
   const active = data => data.movs.filter(m => !m.void);
 
@@ -96,7 +125,7 @@ const Core = (() => {
       acts: {}, cats: {}, ingresos: 0, gastos: 0, sueldo: 0, intereses: 0, diezmo: 0, ofrenda: 0,
       prestado: 0, cobradoCapital: 0, transferido: 0, count: ms.length,
     };
-    ACTS.forEach(a => { s.acts[a.id] = { in: 0, out: 0 }; });
+    data.acts.forEach(a => { s.acts[a.id] = { in: 0, out: 0 }; });
     for (const m of ms) {
       if (m.type === 'ingreso') {
         s.ingresos += m.amount; if (s.acts[m.act]) s.acts[m.act].in += m.amount;
@@ -111,14 +140,13 @@ const Core = (() => {
       } else if (m.type === 'prestamo') s.prestado += m.amount;
       else if (m.type === 'transferencia') s.transferido += m.amount;
     }
-    const ga = id => r2(s.acts[id].in - s.acts[id].out);
-    s.ganBikinis = ga('bikinis'); s.ganDulces = ga('dulces');
-    s.ganTiendas = r2(s.ganBikinis + s.ganDulces);
-    s.personalIn = r2(s.acts.personal.in); s.personalOut = r2(s.acts.personal.out);
-    s.gastoCapital = r2(s.acts.capital.out);
+    const sum = (kind, k) => r2(data.acts.filter(a => a.kind === kind).reduce((x, a) => x + s.acts[a.id][k], 0));
+    s.ganTiendas = r2(sum('negocio', 'in') - sum('negocio', 'out'));
+    s.personalIn = sum('personal', 'in'); s.personalOut = sum('personal', 'out');
+    s.gastoCapital = sum('capital', 'out');
     s.gananciaReal = r2(s.ganTiendas + s.intereses - s.gastoCapital);
     s.ingresoReal = r2(s.personalIn + Math.max(0, s.ganTiendas) + s.intereses);
-    s.diezmoSugerido = r2(s.ingresoReal * (data.settings.diezmoPct || 0) / 100);
+    s.diezmoSugerido = data.settings.diezmoOn ? r2(s.ingresoReal * (data.settings.diezmoPct || 0) / 100) : 0;
     s.diezmoFalta = r2(Math.max(0, s.diezmoSugerido - s.diezmo));
     for (const k of ['ingresos', 'gastos', 'sueldo', 'intereses', 'diezmo', 'ofrenda', 'prestado', 'cobradoCapital', 'transferido']) s[k] = r2(s[k]);
     return s;
@@ -141,7 +169,7 @@ const Core = (() => {
       else if (l.status === 'pronto') out.push({ kind: 'warn', text: l.daysLeft === 0 ? `El préstamo de ${l.person} vence hoy (${money(l.pending)}).` : `El préstamo de ${l.person} vence en ${l.daysLeft} día${l.daysLeft === 1 ? '' : 's'} (${money(l.pending)}).`, loan: l.id });
     }
     const s = summary(data, today.slice(0, 7));
-    if (s.diezmoFalta > 0 && s.ingresoReal > 0) out.push({ kind: 'info', text: `Diezmo de ${MONTHS[parseYmd(today).getMonth()]}: faltan ${money(s.diezmoFalta)} de ${money(s.diezmoSugerido)}.`, go: 'reportes' });
+    if (data.settings.diezmoOn && s.diezmoFalta > 0 && s.ingresoReal > 0) out.push({ kind: 'info', text: `Diezmo de ${MONTHS[parseYmd(today).getMonth()]}: faltan ${money(s.diezmoFalta)} de ${money(s.diezmoSugerido)}.`, go: 'reportes' });
     const lb = data.settings.lastBackup;
     if (data.movs.length && (!lb || Date.now() - lb > 7 * 864e5)) out.push({ kind: 'info', text: lb ? 'Tu último respaldo tiene más de una semana.' : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
     return out;
@@ -176,7 +204,7 @@ const Core = (() => {
   function save(data, m) {
     const clean = { ...m, id: uid(), amount: r2(+m.amount), created: Date.now() };
     if (clean.type === 'ajuste') { if (clean.dir === '+') clean.from = ''; else clean.to = ''; }
-    if (!['gasto', 'ingreso'].includes(clean.type)) { if (clean.type !== 'diezmo') clean.cat = ''; clean.act = clean.type === 'diezmo' ? 'personal' : ''; }
+    if (!['gasto', 'ingreso'].includes(clean.type)) { if (clean.type !== 'diezmo') clean.cat = ''; clean.act = clean.type === 'diezmo' ? actOfKind(data, 'personal') : ''; }
     if (clean.type !== 'cobro') clean.interest = 0; else clean.interest = r2(+clean.interest || 0);
     if (clean.type === 'prestamo') {
       let loan = clean.loan && data.loans.find(l => l.id === clean.loan);
@@ -209,11 +237,11 @@ const Core = (() => {
   }
 
   function describe(m, data) {
-    const acc = id => { const a = data.accounts.find(x => x.id === id); return a ? `${a.name} ${a.sub}` : ''; };
+    const acc = id => accLabel(data.accounts.find(x => x.id === id));
     const loan = m.loan && data.loans.find(l => l.id === m.loan);
     switch (m.type) {
-      case 'gasto': return { title: m.note || m.cat, sub: `${(ACTS.find(a => a.id === m.act) || {}).short || ''} · ${m.cat} · ${acc(m.from)}`, sign: -1 };
-      case 'ingreso': return { title: m.note || m.cat, sub: `${(ACTS.find(a => a.id === m.act) || {}).short || ''} · ${m.cat} · ${acc(m.to)}`, sign: 1 };
+      case 'gasto': return { title: m.note || m.cat, sub: `${(data.acts.find(a => a.id === m.act) || {}).short || ''} · ${m.cat} · ${acc(m.from)}`, sign: -1 };
+      case 'ingreso': return { title: m.note || m.cat, sub: `${(data.acts.find(a => a.id === m.act) || {}).short || ''} · ${m.cat} · ${acc(m.to)}`, sign: 1 };
       case 'transferencia': return { title: m.note || 'Transferencia', sub: `${acc(m.from)} → ${acc(m.to)}`, sign: 0 };
       case 'prestamo': return { title: `Préstamo a ${loan ? loan.person : '?'}`, sub: `${acc(m.from)}${loan && loan.rate ? ' · ' + loan.rate + '% al mes' : ''}`, sign: -1 };
       case 'cobro': return { title: `Pago de ${loan ? loan.person : '?'}`, sub: `${m.interest ? 'Interés ' + money(m.interest) + ' · ' : ''}${acc(m.to)}`, sign: 1 };
@@ -479,6 +507,7 @@ const Core = (() => {
     ];
     let k = 0;
     for (const [mo, day, type, from, to, act, cat, amount, note, lk, interest] of M) {
+      if (type === 'diezmo' && !data.settings.diezmoOn) continue; // el diezmo viene apagado para las personas nuevas
       data.movs.push({ id: 's' + (k++), date: at(mo, day), type, from, to, act, cat, amount, note: note || '', loan: lk ? L[lk] : '', interest: interest || 0, created: 0 });
     }
     // corrección de ejemplo: un gasto mal anotado y luego corregido
@@ -498,23 +527,23 @@ const Core = (() => {
   }
 
   function csv(data) {
-    const acc = id => { const a = data.accounts.find(x => x.id === id); return a ? `${a.name} ${a.sub}` : ''; };
+    const acc = id => accLabel(data.accounts.find(x => x.id === id));
     const q = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const rows = [['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Actividad', 'Categoría', 'Monto Bs', 'Interés Bs', 'Persona', 'Nota', 'Estado']];
     const sorted = [...data.movs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created || 0) - (b.created || 0));
     for (const m of sorted) {
       const l = m.loan && data.loans.find(x => x.id === m.loan);
-      rows.push([m.date, TYPES[m.type], acc(m.from), acc(m.to), (ACTS.find(a => a.id === m.act) || {}).name || '', m.cat || '',
+      rows.push([m.date, TYPES[m.type], acc(m.from), acc(m.to), (data.acts.find(a => a.id === m.act) || {}).name || '', m.cat || '',
         String(m.amount).replace('.', ','), m.interest ? String(m.interest).replace('.', ',') : '', l ? l.person : '', m.note || '', m.void ? (m.void.why === 'corregido' ? 'Corregido (no cuenta)' : 'Anulado (no cuenta)') : 'Activo']);
     }
     return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
   }
 
   function validBackup(obj) {
-    return obj && obj.v === 1 && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
+    return obj && (obj.v === 1 || obj.v === 2) && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
   }
 
-  return { ACCOUNTS, ACTS, CATS, TYPES, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
+  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
     emptyData, active, balances, loanInfo, loansInfo, summary, monthSeries, alerts, missing, save, annul, historyOf, describe,
     parse, sampleData, csv, validBackup, norm };
 })();
