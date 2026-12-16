@@ -552,12 +552,13 @@ const Core = (() => {
     'Devolvio', 'Devolvió', 'Abono', 'Abonó', 'Hace', 'Que', 'Lo', 'Se', 'Su', 'A', 'Desde', 'Hasta', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre', 'Dinero', 'Plata', 'Cuenta', 'Quiero', 'Registra', 'Anota', 'Todo', 'Solo', 'Ya']);
 
-  function findName(orig) {
+  function findName(orig, extra) {
     const rx = /\b([A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)(\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)?/g; let m;
+    const stop = w => STOP.has(w) || (extra && extra.has(norm(w)));
     while ((m = rx.exec(orig))) {
       const w1 = m[1], w2 = m[2] ? m[2].trim() : '';
-      if (STOP.has(w1)) { if (w2 && !STOP.has(w2)) return w2; continue; }
-      return w2 && !STOP.has(w2) ? `${w1} ${w2}` : w1;
+      if (stop(w1)) { if (w2 && !stop(w2)) return w2; continue; }
+      return w2 && !stop(w2) ? `${w1} ${w2}` : w1;
     }
     const low = /\b(?:a|de|le\s+preste\s+a)\s+(?:la\s+|el\s+|don\s+|dona\s+)?([a-zñ]{3,})\b/.exec(norm(orig).replace(/\b(banco|cuenta|capital|efectivo|interes|bs|mi|la|el|mercaderia)\b.*$/, ''));
     return low ? low[1][0].toUpperCase() + low[1].slice(1) : '';
@@ -567,6 +568,16 @@ const Core = (() => {
     const orig = text.trim(); let t = ' ' + norm(orig) + ' ';
     const r = { type: '', amount: null, from: '', to: '', act: '', cat: '', date: today, note: '', person: '', rate: null, due: '', loan: '', interest: 0, dir: '', guessed: [] };
     const guess = (k, v) => { if (!r[k]) { r[k] = v; r.guessed.push(k); } };
+    // lo que cada persona personalizó: cuentas, partes y categorías visibles
+    const accs = shown(data.accounts), has = id => accs.some(a => a.id === id);
+    const acts = shown(data.acts), actHas = id => acts.some(a => a.id === id);
+    const kindOf = id => (data.acts.find(a => a.id === id) || {}).kind;
+    const lbl = a => norm(accLabel(a));
+    // cuenta sugerida: la de siempre (b1, b2...) si existe; si no, la que tenga esa palabra en su nombre
+    const accLike = (legacy, rx, kind) => has(legacy) ? legacy : (accs.find(a => (!kind || a.kind === kind) && rx.test(lbl(a))) || {}).id || '';
+    const PERSONAL = actOfKind(data, 'personal'), CAPITAL = actOfKind(data, 'capital');
+    const escRx = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRx = x => new RegExp('\\b' + escRx(x) + '\\b');
 
     // tipo
     if (/\b(diezmo|diezme|ofrenda|ofrende)/.test(t)) r.type = 'diezmo';
@@ -623,43 +634,70 @@ const Core = (() => {
     delete r._plus;
 
     // cuentas (con su posición y si van con "de" o "a")
-    const hits = [];
+    let hits = [];
+    const roleOf = (i, word) => {
+      const before = t.slice(Math.max(0, i - 14), i);
+      let role = '';
+      if (/(del|de\s+la|de|desde|salio\s+de(l)?|saque\s+de(l)?|retire\s+de(l)?)\s*(mi\s+|la\s+|el\s+)?(cuenta\s+)?$/.test(before)) role = 'from';
+      else if (/(al|a\s+la|a|hacia|en|para|entro\s+a(l)?|deposite\s+en)\s*(mi\s+|la\s+|el\s+)?(cuenta\s+)?$/.test(before)) role = 'to';
+      if (/^(del|al|a|desde|en\s+el|de\s+mi|a\s+mi|mi)\s/.test(word)) role = /^(del|desde|de\s+mi)/.test(word) ? 'from' : 'to';
+      return role;
+    };
     for (const [id, rx] of ACC_RX) {
+      if (id !== 'ef' && !has(id)) continue;
       rx.lastIndex = 0; let h;
-      while ((h = rx.exec(t))) {
-        const before = t.slice(Math.max(0, h.index - 14), h.index);
-        let role = '';
-        if (/(del|de\s+la|de|desde|salio\s+de(l)?|saque\s+de(l)?|retire\s+de(l)?)\s*(mi\s+|la\s+|el\s+)?(cuenta\s+)?$/.test(before)) role = 'from';
-        else if (/(al|a\s+la|a|hacia|en|para|entro\s+a(l)?|deposite\s+en)\s*(mi\s+|la\s+|el\s+)?(cuenta\s+)?$/.test(before)) role = 'to';
-        if (/^(del|al|a|desde|en\s+el|de\s+mi|a\s+mi|mi)\s/.test(h[0])) role = /^(del|desde|de\s+mi)/.test(h[0]) ? 'from' : 'to';
-        hits.push({ id, i: h.index, role, word: h[0] });
-      }
+      while ((h = rx.exec(t))) hits.push({ id, i: h.index, role: roleOf(h.index, h[0]), word: h[0] });
     }
-    hits.sort((a, b) => a.i - b.i);
+    // los nombres de las cuentas de cada persona ("Tigo Money", "Banco Unión Ahorro"...)
+    const names = [];
+    for (const a of accs) {
+      names.push([a.id, lbl(a)]);
+      const n = norm(a.name);
+      if (a.sub && n.length >= 3 && accs.filter(b => norm(b.name) === n).length === 1) names.push([a.id, n]);
+    }
+    for (const [id, n] of names) {
+      if (n.length < 3) continue; const rx = new RegExp('\\b' + escRx(n) + '\\b', 'g'); let h;
+      while ((h = rx.exec(t))) hits.push({ id, i: h.index, role: roleOf(h.index, h[0]), word: h[0] });
+    }
+    // si dos se pisan (ej: "efectivo" y "efectivo personal"), queda la más larga
+    hits.sort((a, b) => a.i - b.i || b.word.length - a.word.length);
+    hits = hits.filter((h, k) => !hits.some((o, j) => j !== k && o.i <= h.i && o.i + o.word.length >= h.i + h.word.length && (o.word.length > h.word.length || (o.word.length === h.word.length && j < k))));
 
     // actividad
-    if (/\bbikini|tienda\s+de\s+ropa\s+de\s+bano|trajes?\s+de\s+bano/.test(t)) r.act = 'bikinis';
-    else if (/\bdulce|golosina|caramelo|chocolate|tienda\s+de\s+dulces/.test(t)) r.act = 'dulces';
-    else if (/\b(personal|para\s+mi|mio|de\s+la\s+casa)\b/.test(t) && !/\b(banco\s+personal|cuenta\s+personal)\b/.test(t)) r.act = 'personal';
+    if (actHas('bikinis') && /\bbikini|tienda\s+de\s+ropa\s+de\s+bano|trajes?\s+de\s+bano/.test(t)) r.act = 'bikinis';
+    else if (actHas('dulces') && /\bdulce|golosina|caramelo|chocolate|tienda\s+de\s+dulces/.test(t)) r.act = 'dulces';
+    else {
+      // las partes que cada persona creó, por su nombre o su nombre corto
+      const own = acts.filter(a => !['bikinis', 'dulces', 'personal', 'capital'].includes(a.id))
+        .map(a => [a.id, [norm(a.name), norm(a.short || '')].filter(x => x.length >= 3)]).find(([, ws]) => ws.some(w => wordRx(w).test(t)));
+      if (own) r.act = own[0];
+      else if (PERSONAL && /\b(personal|para\s+mi|mio|de\s+la\s+casa)\b/.test(t) && !/\b(banco\s+personal|cuenta\s+personal)\b/.test(t)) r.act = PERSONAL;
+    }
 
     // categoría
-    if (!r.type && CAT_RX.some(([, rx]) => rx.test(t))) r.type = 'gasto';
-    if (r.type === 'gasto') { for (const [c, rx] of CAT_RX) if (rx.test(t)) { r.cat = c; break; } }
-    if (r.type === 'ingreso') {
-      if (/\b(sueldo|salario|quincena|me\s+pagaron\s+el\s+mes)/.test(t)) { r.cat = 'Sueldo'; guess('act', 'personal'); }
+    // primero las categorías que la persona agregó; después las de siempre (solo si no las quitó)
+    const ownCat = type => data.cats[type].filter(c => !CATS[type].includes(c)).find(c => norm(c).length >= 3 && wordRx(norm(c)).test(t));
+    const stdCat = () => { for (const [c, rx] of CAT_RX) if (data.cats.gasto.includes(c) && rx.test(t)) return c; return ''; };
+    if (!r.type && (ownCat('gasto') || stdCat())) r.type = 'gasto';
+    if (r.type === 'gasto') r.cat = ownCat('gasto') || stdCat();
+    if (r.type === 'ingreso' && ownCat('ingreso')) r.cat = ownCat('ingreso');
+    else if (r.type === 'ingreso') {
+      if (/\b(sueldo|salario|quincena|me\s+pagaron\s+el\s+mes)/.test(t)) { r.cat = 'Sueldo'; guess('act', PERSONAL); }
       else if (/\b(vend|venta)/.test(t)) r.cat = 'Ventas';
       else if (/\bregalo/.test(t)) r.cat = 'Regalo';
-      if (r.act && ['bikinis', 'dulces'].includes(r.act)) guess('cat', 'Ventas');
+      if (r.act && kindOf(r.act) === 'negocio') guess('cat', 'Ventas');
     }
     if (r.type === 'diezmo') r.cat = /ofrenda|ofrende/.test(t) ? 'Ofrenda' : 'Diezmo';
-    if (r.type === 'gasto' && ['Comida', 'Transporte', 'Salud', 'Educación', 'Ropa', 'Hogar'].includes(r.cat)) guess('act', 'personal');
-    if (r.type === 'gasto' && r.cat === 'Comisiones') guess('act', 'capital');
+    if (r.type === 'gasto' && ['Comida', 'Transporte', 'Salud', 'Educación', 'Ropa', 'Hogar'].includes(r.cat)) guess('act', PERSONAL);
+    if (r.type === 'gasto' && r.cat === 'Comisiones') guess('act', CAPITAL);
 
     // efectivo: ¿de negocios o personal?
+    const efs = accs.filter(a => a.kind === 'efectivo');
+    const efBiz = () => accLike('en', /negoc|tienda|venta/, 'efectivo'), efMine = () => accLike('ep', /personal|casa|mio/, 'efectivo');
     const efId = () => {
-      if (['bikinis', 'dulces'].includes(r.act) || /\b(negocio|tienda|ventas\s+en\s+efectivo|caja)\b/.test(t)) return 'en';
-      if (r.act === 'personal' || /\b(personal|billetera|cajero)\b/.test(t)) return 'ep';
-      return '';
+      if (kindOf(r.act) === 'negocio' || /\b(negocio|tienda|ventas\s+en\s+efectivo|caja)\b/.test(t)) return efBiz() || (efs.length === 1 ? efs[0].id : '');
+      if ((r.act && r.act === PERSONAL) || /\b(personal|billetera|cajero)\b/.test(t)) return efMine() || (efs.length === 1 ? efs[0].id : '');
+      return efs.length === 1 ? efs[0].id : '';
     };
     const resolve = h => h.id === 'ef' ? efId() : h.id;
 
@@ -675,18 +713,21 @@ const Core = (() => {
       const rest = hits.filter(h => h !== f && h !== to);
       if (!r.from && rest[0]) r.from = resolve(rest.shift());
       if (!r.to && rest[0]) r.to = resolve(rest.shift());
-      const banks = hits.filter(h => h.id !== 'ef');
-      if (/\b(retire|saque)\b/.test(t)) { r.from = banks[0] ? banks[0].id : ''; r.to = efId() || 'ep'; }
-      if (/\bdeposite\b/.test(t)) { r.to = banks[0] ? banks[0].id : ''; r.from = efId() || 'en'; }
+      const banks = hits.filter(h => h.id !== 'ef' && (data.accounts.find(a => a.id === h.id) || {}).kind !== 'efectivo');
+      const anyEf = () => (efs[0] || {}).id || '';
+      if (/\b(retire|saque)\b/.test(t)) { r.from = banks[0] ? banks[0].id : ''; r.to = efId() || efMine() || anyEf(); }
+      if (/\bdeposite\b/.test(t)) { r.to = banks[0] ? banks[0].id : ''; r.from = efId() || efBiz() || anyEf(); }
       if (r.from && r.to && r.from === r.to) r.to = '';
     }
 
     // préstamos y cobros: persona
     if (r.type === 'prestamo' || r.type === 'cobro') {
-      r.person = findName(orig);
-      if (r.type === 'prestamo') guess('from', 'b2');
+      const own = new Set(); accs.concat(acts).forEach(a => [a.name, a.sub, a.short].forEach(x => x && norm(x).split(/\s+/).forEach(w => own.add(w))));
+      r.person = findName(orig, own);
+      const loanTo = accLike('b2', /capital|ahorro|prest/, 'banco') || ((accs.find(a => a.kind === 'banco') || accs[0] || {}).id || '');
+      if (r.type === 'prestamo') guess('from', loanTo);
       if (r.type === 'cobro') {
-        guess('to', 'b2');
+        guess('to', loanTo);
         const pending = loansInfo(data, today).filter(l => l.status !== 'pagado');
         const pn = norm(r.person || '');
         const matches = pn ? pending.filter(l => norm(l.person).split(/\s+/).some(w => pn.split(/\s+/).includes(w))) : [];
@@ -699,12 +740,13 @@ const Core = (() => {
     }
 
     // sugerencias razonables, marcadas para que ella las confirme
-    if (r.type === 'ingreso' && r.cat === 'Ventas' && !r.to) guess('to', ['bikinis', 'dulces'].includes(r.act) ? 'b1' : '');
-    if (r.type === 'ingreso' && r.cat === 'Sueldo' && !r.to) guess('to', 'b3');
-    if (r.type === 'diezmo' && !r.from) guess('from', 'b3');
-    if (r.type === 'gasto' && !r.act && r.from === 'b3') guess('act', 'personal');
-    if (r.type === 'gasto' && !r.act && r.from === 'ep') guess('act', 'personal');
-    if (r.type === 'gasto' && !r.act && r.from === 'b2') guess('act', 'capital');
+    if (r.type === 'ingreso' && r.cat === 'Ventas' && !r.to) guess('to', kindOf(r.act) === 'negocio' ? accLike('b1', /venta/, 'banco') : '');
+    if (r.type === 'ingreso' && r.cat === 'Sueldo' && !r.to) guess('to', accLike('b3', /personal|sueldo/, 'banco'));
+    if (r.type === 'diezmo' && !r.from) guess('from', accLike('b3', /personal|sueldo/, 'banco'));
+    // un gasto que sale de una cuenta "personal" o "capital" se anota en esa parte
+    const fromLbl = r.from ? lbl(data.accounts.find(a => a.id === r.from) || {}) : '';
+    if (r.type === 'gasto' && !r.act && /\bpersonal\b/.test(fromLbl)) guess('act', PERSONAL);
+    if (r.type === 'gasto' && !r.act && /\bcapital\b/.test(fromLbl)) guess('act', CAPITAL);
     if (r.type === 'prestamo' && !r.due && r.date) { /* se pregunta */ }
     r.guessed = r.guessed.filter(k => r[k]);
     r.note = orig.length > 80 ? orig.slice(0, 80) : orig;

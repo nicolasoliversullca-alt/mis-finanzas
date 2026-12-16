@@ -41,6 +41,8 @@ En este orden:
    Bienvenida: al entrar pregunta el nombre y pide elegir un PIN; desde ahí saluda por el nombre (editable en Ajustes).
 2. **Diseño glassy** en toda la app, claro y oscuro. Cuidar que se lea bien (también con letra grande) y usar una
    versión simple en celulares sin desenfoque o con "reducir transparencia".
+   En Ajustes, **Apariencia**: "Claro (día)", "Oscuro (noche)" o "Automático". Automático sigue el modo del
+   teléfono; si la persona quiere, cambia según la hora (oscuro de noche). Se guarda aparte de los datos.
 3. **Prioridad alta:**
    - Respaldo: la persona elige "Guardar en el teléfono" (descarga) o "Guardar en Drive" (menú de compartir del
      celular; ese menú muestra otras apps y no se pueden ocultar). Sin opción propia de WhatsApp.
