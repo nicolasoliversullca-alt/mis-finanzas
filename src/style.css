@@ -237,6 +237,13 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .kv b .neg{color:var(--neg)}.kv b .pos{color:var(--pos)}
 
 
+/* pregunta secreta */
+.welcome select,.sqsheet select,.sqsheet input{width:100%;font:inherit;font-size:16px;padding:13px 14px;border-radius:16px;border:1px solid var(--gline);background:var(--glass);color:var(--ink)}
+.welcome select{background:#fff;color:#15110e;border:0;text-align:left}
+.welcome #sqOwn,.welcome #sqAns{margin-top:10px}
+.sqsheet{display:grid;gap:8px}.sqsheet label{font-weight:700;margin-top:6px}.sqsheet .err{color:var(--neg);font-weight:600;min-height:20px}
+.welcome .linkbtn,.lock .linkbtn.light{color:#fff;opacity:.92}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* respaldo */
 .bkbtns{display:grid;gap:10px;margin:14px 0 8px}.bkbtns .btn{min-height:54px;font-size:16.5px}
 .linkbtn{display:block;margin:12px auto 0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;min-height:40px}

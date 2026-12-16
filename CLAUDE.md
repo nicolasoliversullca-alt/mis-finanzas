@@ -28,7 +28,10 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
   lo tiene, descarga y explica cómo subirlo). **Recordatorio** al abrir la app según `settings.backupEvery`
   (`diario`, `semanal` o `nunca`; elegido en Ajustes). "Más tarde" lo pospone un día (clave `mayda-finanzas-recordatorio`).
   Cargar un respaldo cuenta como respaldo guardado.
-- **PIN** de 4 números y **huella** opcional (WebAuthn).
+- **PIN** de 4 números y **huella** opcional (WebAuthn). **Pregunta secreta** (`settings.secretQ` y solo el hash de
+  la respuesta en `secretHash`, con la misma sal del PIN + ":pregunta"; sin mayúsculas, acentos ni espacios extra):
+  se elige al crear el PIN y sirve en "¿Olvidaste tu PIN?" para poner uno nuevo (5 errores = esperar 1 minuto).
+  A quien ya tenía PIN se le ofrece una vez (clave `mayda-finanzas-pregunta`). Quitar el PIN borra la pregunta.
 - **Apariencia** (Ajustes): claro, oscuro o automático por hora (por defecto oscuro de 19:00 a 07:00). Se guarda en
   `localStorage` con la clave `mayda-finanzas-tema`; `shell.html` la aplica antes de dibujar y `ui.js` la revisa cada minuto.
 - **Ojo de privacidad** en Inicio: pone borrosos los montos. Clave `mayda-finanzas-ojo`.
@@ -44,7 +47,7 @@ pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ve
 La app pasa a ser para el **público general** (ya no solo para Mayda), con estilo visual **"glassy"** (vidrio
 translúcido; la maqueta aprobada está en `Mis_finanzas_estilo_glassy.pdf` fuera del repositorio).
 Hecho: puntos 1 y 2 (personalización completa, bienvenida, lector de frases, diseño glassy, Apariencia y ojo) y el
-respaldo con recordatorio del punto 3.
+respaldo con recordatorio y la pregunta secreta del punto 3.
 
 En este orden:
 1. **Personalización:** en Ajustes crear, renombrar y ocultar cuentas (banco o efectivo); editar partes (las de

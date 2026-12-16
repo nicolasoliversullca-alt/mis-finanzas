@@ -54,7 +54,7 @@ const Core = (() => {
     return {
       v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
       cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
-      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
+      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, secretQ: null, secretHash: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
     };
   }
 

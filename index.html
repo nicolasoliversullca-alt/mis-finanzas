@@ -263,6 +263,13 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .kv b .neg{color:var(--neg)}.kv b .pos{color:var(--pos)}
 
 
+/* pregunta secreta */
+.welcome select,.sqsheet select,.sqsheet input{width:100%;font:inherit;font-size:16px;padding:13px 14px;border-radius:16px;border:1px solid var(--gline);background:var(--glass);color:var(--ink)}
+.welcome select{background:#fff;color:#15110e;border:0;text-align:left}
+.welcome #sqOwn,.welcome #sqAns{margin-top:10px}
+.sqsheet{display:grid;gap:8px}.sqsheet label{font-weight:700;margin-top:6px}.sqsheet .err{color:var(--neg);font-weight:600;min-height:20px}
+.welcome .linkbtn,.lock .linkbtn.light{color:#fff;opacity:.92}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* respaldo */
 .bkbtns{display:grid;gap:10px;margin:14px 0 8px}.bkbtns .btn{min-height:54px;font-size:16.5px}
 .linkbtn{display:block;margin:12px auto 0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;min-height:40px}
@@ -412,7 +419,7 @@ const Core = (() => {
     return {
       v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
       cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
-      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
+      settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, secretQ: null, secretHash: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
     };
   }
 
@@ -1190,6 +1197,7 @@ function viewMas() {
     <h2>Seguridad</h2>
     <div class="menu">
       ${item('pin', D.settings.pinHash ? 'Cambiar o quitar el PIN' : 'Poner un PIN', D.settings.pinHash ? 'La app pide el PIN al abrirse' : 'Pide 4 números para abrir la app')}
+      ${D.settings.pinHash ? item('secret', 'Pregunta secreta', D.settings.secretHash ? 'Para elegir un PIN nuevo si lo olvidas' : 'Falta elegirla: sin ella no podrás recuperar el PIN') : ''}
       ${D.settings.pinHash ? item('bio', D.settings.bioId ? 'Quitar la huella' : 'Abrir con huella', D.settings.bioId ? 'Ahora puedes abrir con la huella o el PIN' : 'Usa la huella del celular además del PIN') : ''}
     </div>
     <h2>Personalizar</h2>
@@ -1571,7 +1579,8 @@ function bindPad(root, id, onDone) {
 }
 function showLock() {
   const L = $('#lock');
-  L.innerHTML = `<div class="lockin"><h1>Mis finanzas</h1><p>${D.settings.name ? `Hola, ${esc(D.settings.name)}. ` : ''}Escribe tu PIN</p>${padHtml('lk')}<div class="err" id="lkErr"></div>${D.settings.bioId ? '<button class="bio" id="bioBtn">Abrir con huella</button>' : ''}</div>`;
+  L.innerHTML = `<div class="lockin"><h1>Mis finanzas</h1><p>${D.settings.name ? `Hola, ${esc(D.settings.name)}. ` : ''}Escribe tu PIN</p>${padHtml('lk')}<div class="err" id="lkErr"></div>${D.settings.bioId ? '<button class="bio" id="bioBtn">Abrir con huella</button>' : ''}<button class="linkbtn light" id="forgot" type="button">¿Olvidaste tu PIN?</button></div>`;
+  $('#forgot').onclick = forgotPin;
   L.classList.add('open');
   bindPad(L, 'lk', async pin => { if (await hash(pin, D.settings.salt) === D.settings.pinHash) unlock(); else $('#lkErr').textContent = 'PIN incorrecto'; });
   const bb = $('#bioBtn'); if (bb) { bb.onclick = bioUnlock; setTimeout(bioUnlock, 300); }
@@ -1580,7 +1589,13 @@ function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = 
 /* ---------- bienvenida ----------
    La primera vez (o si todavía no hay nombre guardado) pregunta el nombre y pide elegir un PIN.
    Quien ya tenía PIN solo escribe su nombre. Después sale la guía. */
-function afterOpen() { if (!D.settings.name) showWelcome(); else if (!tourSeen()) maybeTour(); else maybeRemind(); }
+function afterOpen() { if (!D.settings.name) showWelcome(); else if (!tourSeen()) maybeTour(); else if (!maybeAskSecret()) maybeRemind(); }
+const SQ_KEY = 'mayda-finanzas-pregunta'; // ya se le ofreció elegir la pregunta secreta (aparte de los datos)
+function maybeAskSecret() {
+  if (!D.settings.pinHash || D.settings.secretHash) return false;
+  try { if (localStorage.getItem(SQ_KEY)) return false; localStorage.setItem(SQ_KEY, '1'); } catch (e) { return false; }
+  openSecret(true); return true;
+}
 const cap = x => x.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 function showWelcome() {
   if ($('#sheet').classList.contains('open')) { sheetClose = null; closeSheet(); }
@@ -1605,7 +1620,63 @@ function welcomePin(name) {
   bindPad(L, 'wp', async pin => {
     if (!first) { first = pin; $('#wpT').innerHTML = '<b>Repite el PIN</b>'; $('#wpErr').textContent = ''; return; }
     if (pin !== first) { first = null; $('#wpT').innerHTML = '<b>Elige un PIN de 4 números</b>'; $('#wpErr').textContent = 'No coincidían. Prueba otra vez.'; return; }
-    D.settings.salt = C.uid(); D.settings.pinHash = await hash(pin, D.settings.salt); D.settings.name = name; persist(); welcomeDone();
+    D.settings.salt = C.uid(); D.settings.pinHash = await hash(pin, D.settings.salt); D.settings.name = name; persist();
+    secretStep(welcomeDone);
+  });
+}
+/* ---------- pregunta secreta (para el PIN olvidado) ----------
+   La respuesta se guarda solo como hash: no se puede leer. Sin importar mayúsculas, acentos ni espacios. */
+const SQ = ['¿Cómo se llamaba tu primera mascota?', '¿Cómo se llamaba tu escuela?', '¿En qué ciudad nació tu mamá?', '¿Cuál es el segundo nombre de tu papá?', '¿Cuál era tu comida favorita de niño o niña?'];
+const normAns = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function secretFields() {
+  const cur = D.settings.secretQ, own = cur && !SQ.includes(cur);
+  return `<label for="sqSel">Elige una pregunta</label><select id="sqSel">${SQ.map(q => `<option ${q === cur ? 'selected' : ''}>${esc(q)}</option>`).join('')}<option value="otra" ${own ? 'selected' : ''}>Escribir mi propia pregunta</option></select>
+  <input id="sqOwn" maxlength="80" placeholder="Tu pregunta" value="${own ? esc(cur) : ''}" ${own ? '' : 'hidden'}>
+  <label for="sqAns">Tu respuesta</label><input id="sqAns" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Respuesta">
+  <div class="err" id="sqErr" role="alert"></div>`;
+}
+async function saveSecret() {
+  const sel = $('#sqSel').value, q = sel === 'otra' ? $('#sqOwn').value.trim() : sel, a = normAns($('#sqAns').value);
+  if (!q) { $('#sqErr').textContent = 'Escribe tu pregunta.'; $('#sqOwn').focus(); return false; }
+  if (a.length < 2) { $('#sqErr').textContent = 'Escribe una respuesta que recuerdes.'; $('#sqAns').focus(); return false; }
+  D.settings.secretQ = q; D.settings.secretHash = await hash(a, D.settings.salt + ':pregunta'); persist(); return true;
+}
+function secretStep(done) {
+  const L = $('#lock');
+  L.innerHTML = `<form class="lockin welcome" id="sqForm" novalidate><h1>Pregunta secreta</h1><p>Si algún día olvidas tu PIN, la respondes y eliges uno nuevo.</p>${secretFields()}<button class="bio" type="submit">Continuar</button></form>`;
+  $('#sqForm').onsubmit = async e => { e.preventDefault(); if (await saveSecret()) done(); };
+}
+function openSecret(after) {
+  openSheet(`<h2>Pregunta secreta</h2><p class="muted">Si olvidas tu PIN, la respondes y eliges uno nuevo. La respuesta se guarda en secreto: ni la app puede leerla.</p><form class="sqsheet" id="sqForm" novalidate>${secretFields()}</form>
+  <div class="sheetbtns"><button class="btn wide" data-act="cancel">${after ? 'Ahora no' : 'Cancelar'}</button><button class="btn main wide" data-act="saveSecret">Guardar</button></div>`);
+}
+function forgotPin() {
+  const L = $('#lock');
+  if (!D.settings.secretQ || !D.settings.secretHash) {
+    L.innerHTML = `<div class="lockin"><h1>¿Olvidaste tu PIN?</h1><p>No elegiste una pregunta secreta, así que la app no puede darte un PIN nuevo.</p><p class="small">Prueba con calma los números que sueles usar. Tus datos siguen guardados en este celular.</p><button class="bio" type="button" id="wBack">Volver</button></div>`;
+    $('#wBack').onclick = showLock; return;
+  }
+  L.innerHTML = `<form class="lockin welcome" id="fgForm" novalidate><h1>¿Olvidaste tu PIN?</h1><p>Responde tu pregunta secreta:</p><p><b>${esc(D.settings.secretQ)}</b></p>
+    <label for="fgAns" class="sr">Tu respuesta</label><input id="fgAns" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Tu respuesta">
+    <div class="err" id="fgErr" role="alert"></div><button class="bio" type="submit">Continuar</button><button class="linkbtn light" type="button" id="wBack">Volver</button></form>`;
+  $('#wBack').onclick = showLock;
+  setTimeout(() => { const i = $('#fgAns'); if (i) i.focus(); }, 100);
+  $('#fgForm').onsubmit = async e => {
+    e.preventDefault();
+    if (Date.now() < fgWait) { $('#fgErr').textContent = `Demasiados intentos. Espera ${Math.ceil((fgWait - Date.now()) / 1000)} segundos.`; return; }
+    if (await hash(normAns($('#fgAns').value), D.settings.salt + ':pregunta') === D.settings.secretHash) { fgTries = 0; newPinFromLock(); return; }
+    fgTries++; if (fgTries >= 5) { fgTries = 0; fgWait = Date.now() + 60000; }
+    $('#fgErr').textContent = 'Esa no es la respuesta. Revisa y prueba otra vez.';
+  };
+}
+let fgTries = 0, fgWait = 0;
+function newPinFromLock() {
+  const L = $('#lock'); let first = null;
+  L.innerHTML = `<div class="lockin"><h1>¡Correcto!</h1><p id="wpT"><b>Elige un PIN nuevo de 4 números</b></p>${padHtml('np')}<div class="err" id="wpErr" role="alert"></div></div>`;
+  bindPad(L, 'np', async pin => {
+    if (!first) { first = pin; $('#wpT').innerHTML = '<b>Repite el PIN nuevo</b>'; $('#wpErr').textContent = ''; return; }
+    if (pin !== first) { first = null; $('#wpT').innerHTML = '<b>Elige un PIN nuevo de 4 números</b>'; $('#wpErr').textContent = 'No coincidían. Prueba otra vez.'; return; }
+    D.settings.pinHash = await hash(pin, D.settings.salt); persist(); unlock(); // la sal no cambia: la pregunta sigue sirviendo toast('Listo: ya tienes un PIN nuevo.');
   });
 }
 function welcomeDone() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; render(); toast(`¡Listo, ${D.settings.name}!`); maybeTour(); }
@@ -1637,7 +1708,9 @@ function pinNew() {
   bindPad($('#sheet'), 'st', async pin => {
     if (!first) { first = pin; $('#pinT').textContent = 'Repítelos'; return; }
     if (pin !== first) { first = null; $('#pinT').textContent = 'Elige 4 números'; $('#stErr').textContent = 'No coincidían. Prueba otra vez.'; return; }
-    D.settings.salt = C.uid(); D.settings.pinHash = await hash(pin, D.settings.salt); persist(); closeSheet(); render(); toast('PIN guardado. La app lo pedirá al abrirse.');
+    if (!D.settings.salt || !D.settings.secretHash) D.settings.salt = C.uid(); // con pregunta secreta se conserva la sal
+    D.settings.pinHash = await hash(pin, D.settings.salt); persist(); closeSheet(); render();
+    if (!D.settings.secretHash) { openSecret(true); toast('PIN guardado. Ahora elige tu pregunta secreta.'); } else toast('PIN guardado. La app lo pedirá al abrirse.');
   });
 }
 
@@ -1808,7 +1881,9 @@ document.addEventListener('click', async e => {
     case 'pdf': if (UI.view !== 'reportes') { setView('reportes'); toast('Elige el mes o el año y toca Guardar como PDF.'); } else printReport(); break;
     case 'pin': setupPin(); break;
     case 'pinNew': closeSheet(); pinNew(); break;
-    case 'pinOff': D.settings.pinHash = null; D.settings.bioId = null; persist(); closeSheet(); render(); toast('PIN quitado.'); break;
+    case 'secret': openSecret(); break;
+    case 'saveSecret': if (await saveSecret()) { closeSheet(); render(); toast('Pregunta secreta guardada.'); } break;
+    case 'pinOff': D.settings.pinHash = null; D.settings.bioId = null; D.settings.secretQ = null; D.settings.secretHash = null; persist(); closeSheet(); render(); toast('PIN quitado.'); break;
     case 'bio': setupBio(); break;
     case 'accounts': openAccList(); break;
     case 'acts': openActList(); break;
@@ -1844,6 +1919,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'showVoid') { UI.showVoid = e.target.checked; render(); }
   if (e.target.id === 'sDiezmo') $('#sPctBox').hidden = !e.target.checked;
+  if (e.target.id === 'sqSel') { const own = e.target.value === 'otra'; $('#sqOwn').hidden = !own; if (own) $('#sqOwn').focus(); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.catnew) { e.preventDefault(); addCat(e.target.dataset.catnew); } });
 document.addEventListener('submit', e => { if (e.target.id === 'askForm') { e.preventDefault(); fromText($('#askText').value); } });
