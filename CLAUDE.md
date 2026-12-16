@@ -25,8 +25,8 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
 - **Respaldo** JSON (guardar y cargar), **PIN** de 4 números y **huella** opcional (WebAuthn). Modo oscuro automático.
 - Moneda: bolivianos, formato `Bs 1.234,50`.
 
-El diseño de referencia es `Mis_finanzas_pantallas.pdf` (18 pantallas). La app debe verse **igual** al PDF:
-mismas pantallas, colores, textos y orden.
+`Mis_finanzas_pantallas.pdf` (18 pantallas) muestra el diseño original: sirve de referencia para el orden de las
+pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ver el plan de trabajo).
 
 ## Plan de trabajo (decidido con Nicolas el 16 de diciembre de 2026)
 
