@@ -44,6 +44,10 @@ En este orden:
 3. **Prioridad alta:**
    - Respaldo: la persona elige "Guardar en el teléfono" (descarga) o "Guardar en Drive" (menú de compartir del
      celular; ese menú muestra otras apps y no se pueden ocultar). Sin opción propia de WhatsApp.
+     **Recordatorio de respaldo** lo más automático posible: al abrir la app, si ya toca (cada día o cada semana),
+     aparece un aviso con "Guardar en el teléfono", "Guardar en Drive" y "Más tarde". La frecuencia (diario,
+     semanal o nunca) se elige en Ajustes. El navegador no deja guardar archivos sin un toque de la persona, por eso
+     siempre hace falta ese toque.
    - PIN olvidado: **pregunta secreta** elegida al crear el PIN (guardar la respuesta solo como hash).
    - Datos de ejemplo: se borran solos al terminar o saltar la guía (luego pedir los saldos iniciales).
    - Pruebas automáticas (Playwright) dentro del repositorio.
