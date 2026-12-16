@@ -28,6 +28,35 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
 El diseño de referencia es `Mis_finanzas_pantallas.pdf` (18 pantallas). La app debe verse **igual** al PDF:
 mismas pantallas, colores, textos y orden.
 
+## Plan de trabajo (decidido con Nicolas el 16 de diciembre de 2026)
+
+La app pasa a ser para el **público general** (ya no solo para Mayda), con estilo visual **"glassy"** (vidrio
+translúcido; la maqueta aprobada está en `Mis_finanzas_estilo_glassy.pdf` fuera del repositorio).
+Hecho: textos "Resumen de hoy" y pestaña "Ajustes"; datos v2 (cuentas, partes y categorías de cada persona).
+
+En este orden:
+1. **Personalización:** en Ajustes crear, renombrar y ocultar cuentas (banco o efectivo); editar partes (las de
+   Mayda quedan como vienen); agregar categorías; diezmo opcional (apagado para personas nuevas).
+   El lector de frases reconoce los nombres de cuenta de cada persona.
+   Bienvenida: al entrar pregunta el nombre y pide elegir un PIN; desde ahí saluda por el nombre (editable en Ajustes).
+2. **Diseño glassy** en toda la app, claro y oscuro. Cuidar que se lea bien (también con letra grande) y usar una
+   versión simple en celulares sin desenfoque o con "reducir transparencia".
+3. **Prioridad alta:**
+   - Respaldo: la persona elige "Guardar en el teléfono" (descarga) o "Guardar en Drive" (menú de compartir del
+     celular; ese menú muestra otras apps y no se pueden ocultar). Sin opción propia de WhatsApp.
+   - PIN olvidado: **pregunta secreta** elegida al crear el PIN (guardar la respuesta solo como hash).
+   - Datos de ejemplo: se borran solos al terminar o saltar la guía (luego pedir los saldos iniciales).
+   - Pruebas automáticas (Playwright) dentro del repositorio.
+   - Pantalla de "Novedades" después de cada actualización.
+4. **Prioridad media:**
+   - Presupuesto por categoría con aviso al acercarse al límite.
+   - Cuentas en **BOB o USD**. En una transferencia entre monedas distintas se pone el tipo de cambio y la app
+     multiplica sola. En Inicio, **total en Bs y total en USD por separado** (sin convertir).
+   - Mejorar el lector de frases (números en palabras, recordar la cuenta usual de cada categoría).
+   - Reportes: sección "Resumen del mes" por tipo de gasto, comparada con el mes anterior.
+5. **No por ahora:** pagos que se repiten, cobrar por WhatsApp, metas de ahorro, usar en dos celulares, fotos de
+   comprobantes, avisos con la app cerrada, cifrar con el PIN.
+
 ## Organización del código
 
 ```
