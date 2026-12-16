@@ -270,6 +270,8 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .sqsheet{display:grid;gap:8px}.sqsheet label{font-weight:700;margin-top:6px}.sqsheet .err{color:var(--neg);font-weight:600;min-height:20px}
 .welcome .linkbtn,.lock .linkbtn.light{color:#fff;opacity:.92}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dangerbtn{margin-top:14px;width:100%;max-width:340px;padding:13px 18px;border-radius:999px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.75);min-height:48px}
+.dangerbtn.solid{background:#b3261e;border-color:#b3261e;margin:6px 0 12px}
 /* respaldo */
 .bkbtns{display:grid;gap:10px;margin:14px 0 8px}.bkbtns .btn{min-height:54px;font-size:16.5px}
 .linkbtn{display:block;margin:12px auto 0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;min-height:40px}
@@ -1422,6 +1424,8 @@ function openEvery() {
   openSheet(`<h2>Recordatorio de respaldo</h2><p class="muted">Al abrir la app, te avisa cuando toca guardar tu respaldo.</p><div class="looks" role="radiogroup" aria-label="Cada cuánto">${EVERY.map(([k, l, d]) => `<button type="button" class="look ${cur === k ? 'on' : ''}" role="radio" aria-checked="${cur === k}" data-every="${k}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
   <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveEvery">Guardar</button></div>`);
 }
+// el PIN, la pregunta secreta y la huella son de este celular: cargar un respaldo no los cambia
+const SEC_KEYS = ['pinHash', 'salt', 'bioId', 'secretQ', 'secretHash'];
 function restore() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,.txt,text/plain';
   inp.onchange = () => {
@@ -1430,7 +1434,7 @@ function restore() {
       let obj; try { obj = JSON.parse(rd.result); } catch (e) { obj = null; }
       if (!C.validBackup(obj)) { toast('Ese archivo no es un respaldo de esta app.'); return; }
       const ok = await ask('¿Cargar este respaldo?', `Tus datos actuales (${D.movs.length} movimientos) se reemplazan por los del respaldo (${obj.movs.length} movimientos). Esto no se puede deshacer.`, 'Cargar respaldo', true);
-      if (ok) { D = C.migrate(obj); D.settings.lastBackup = Date.now(); persist(); render(); toast('Respaldo cargado.'); } // sus datos ya están en ese archivo
+      if (ok) { const sec = {}; SEC_KEYS.forEach(k => { sec[k] = D.settings[k] === undefined ? null : D.settings[k]; }); D = C.migrate(obj); Object.assign(D.settings, sec); D.settings.lastBackup = Date.now(); persist(); render(); toast('Respaldo cargado.'); } // sus datos ya están en ese archivo
     };
     rd.readAsText(f);
   };
@@ -1653,8 +1657,8 @@ function openSecret(after) {
 function forgotPin() {
   const L = $('#lock');
   if (!D.settings.secretQ || !D.settings.secretHash) {
-    L.innerHTML = `<div class="lockin"><h1>¿Olvidaste tu PIN?</h1><p>No elegiste una pregunta secreta, así que la app no puede darte un PIN nuevo.</p><p class="small">Prueba con calma los números que sueles usar. Tus datos siguen guardados en este celular.</p><button class="bio" type="button" id="wBack">Volver</button></div>`;
-    $('#wBack').onclick = showLock; return;
+    L.innerHTML = `<div class="lockin"><h1>¿Olvidaste tu PIN?</h1><p>No elegiste una pregunta secreta, así que la app no puede darte un PIN nuevo.</p><p class="small">Prueba con calma los números que sueles usar. Tus datos siguen guardados en este celular.</p><button class="bio" type="button" id="wBack">Volver a intentar</button><button class="dangerbtn" type="button" id="wErase">Borrar todo y empezar de nuevo</button></div>`;
+    $('#wBack').onclick = showLock; $('#wErase').onclick = eraseConfirm; return;
   }
   L.innerHTML = `<form class="lockin welcome" id="fgForm" novalidate><h1>¿Olvidaste tu PIN?</h1><p>Responde tu pregunta secreta:</p><p><b>${esc(D.settings.secretQ)}</b></p>
     <label for="fgAns" class="sr">Tu respuesta</label><input id="fgAns" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Tu respuesta">
@@ -1670,6 +1674,29 @@ function forgotPin() {
   };
 }
 let fgTries = 0, fgWait = 0;
+/* Sin pregunta secreta, la única salida es borrar los datos de este celular y cargar un respaldo.
+   Hay que escribir BORRAR para que no pase por accidente. */
+function eraseConfirm() {
+  const L = $('#lock');
+  L.innerHTML = `<form class="lockin welcome" id="erForm" novalidate><h1>¿Borrar todo?</h1><p>Se borran <b>todos tus datos de este celular</b>: cuentas, movimientos, préstamos y ajustes. <b>No se puede deshacer.</b></p>
+    <p class="small">Si guardaste un respaldo (en el teléfono o en Drive), después podrás cargarlo y recuperar todo con un PIN nuevo.</p>
+    <label for="erTxt">Para confirmar, escribe BORRAR</label><input id="erTxt" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="BORRAR">
+    <div class="err" id="erErr" role="alert"></div><button class="dangerbtn solid" type="submit">Borrar todo</button><button class="bio" type="button" id="wBack">Cancelar</button></form>`;
+  $('#wBack').onclick = showLock;
+  $('#erForm').onsubmit = e => {
+    e.preventDefault();
+    if (normAns($('#erTxt').value) !== 'borrar') { $('#erErr').textContent = 'Escribe BORRAR para confirmar.'; $('#erTxt').focus(); return; }
+    D = C.emptyData(); persist(); pendingRestoreOffer = true;
+    L.classList.remove('open'); L.innerHTML = ''; render(); showWelcome(); toast('Se borraron los datos de este celular.');
+  };
+  setTimeout(() => { const i = $('#erTxt'); if (i) i.focus(); }, 100);
+}
+let pendingRestoreOffer = false;
+function offerRestore() {
+  pendingRestoreOffer = false;
+  openSheet(`<h2>¿Tienes un respaldo?</h2><p>Si guardaste un respaldo en el teléfono o en Drive, cárgalo ahora para recuperar tus datos. Tu PIN nuevo se mantiene.</p>
+  <div class="bkbtns"><button class="btn main wide" data-act="restoreNow">Cargar respaldo</button></div><div class="sheetbtns"><button class="btn wide" data-act="cancel">Empezar sin respaldo</button></div>`);
+}
 function newPinFromLock() {
   const L = $('#lock'); let first = null;
   L.innerHTML = `<div class="lockin"><h1>¡Correcto!</h1><p id="wpT"><b>Elige un PIN nuevo de 4 números</b></p>${padHtml('np')}<div class="err" id="wpErr" role="alert"></div></div>`;
@@ -1679,7 +1706,7 @@ function newPinFromLock() {
     D.settings.pinHash = await hash(pin, D.settings.salt); persist(); unlock(); // la sal no cambia: la pregunta sigue sirviendo toast('Listo: ya tienes un PIN nuevo.');
   });
 }
-function welcomeDone() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; render(); toast(`¡Listo, ${D.settings.name}!`); maybeTour(); }
+function welcomeDone() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; render(); toast(`¡Listo, ${D.settings.name}!`); if (pendingRestoreOffer) offerRestore(); else maybeTour(); }
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function bioUnlock() {
@@ -1882,6 +1909,7 @@ document.addEventListener('click', async e => {
     case 'pin': setupPin(); break;
     case 'pinNew': closeSheet(); pinNew(); break;
     case 'secret': openSecret(); break;
+    case 'restoreNow': closeSheet(); restore(); break;
     case 'saveSecret': if (await saveSecret()) { closeSheet(); render(); toast('Pregunta secreta guardada.'); } break;
     case 'pinOff': D.settings.pinHash = null; D.settings.bioId = null; D.settings.secretQ = null; D.settings.secretHash = null; persist(); closeSheet(); render(); toast('PIN quitado.'); break;
     case 'bio': setupBio(); break;

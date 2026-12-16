@@ -244,6 +244,8 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .sqsheet{display:grid;gap:8px}.sqsheet label{font-weight:700;margin-top:6px}.sqsheet .err{color:var(--neg);font-weight:600;min-height:20px}
 .welcome .linkbtn,.lock .linkbtn.light{color:#fff;opacity:.92}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dangerbtn{margin-top:14px;width:100%;max-width:340px;padding:13px 18px;border-radius:999px;font-weight:700;color:#fff;border:1.5px solid rgba(255,255,255,.75);min-height:48px}
+.dangerbtn.solid{background:#b3261e;border-color:#b3261e;margin:6px 0 12px}
 /* respaldo */
 .bkbtns{display:grid;gap:10px;margin:14px 0 8px}.bkbtns .btn{min-height:54px;font-size:16.5px}
 .linkbtn{display:block;margin:12px auto 0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px;min-height:40px}
