@@ -342,8 +342,36 @@ const Core = (() => {
     return low ? low[1][0].toUpperCase() + low[1].slice(1) : '';
   }
 
+  /* números escritos con letras: "cincuenta y cinco" → 55, "dos mil quinientos" → 2500 */
+  const NW = { cero: 0, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+    dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26,
+    veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100,
+    doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900, mil: 1000 };
+  NW.doscientas = 200; NW.trescientas = 300; NW.cuatrocientas = 400; NW.quinientas = 500; NW.seiscientas = 600; NW.setecientas = 700; NW.ochocientas = 800; NW.novecientas = 900;
+  const NWRX = new RegExp('\\b(?:(?:un|una)\\s+(?=mil\\b))?(?:' + Object.keys(NW).join('|') + ')(?:\\s+(?:y\\s+)?(?:' + Object.keys(NW).join('|') + '))*\\b', 'g');
+  function wordsToNumbers(t) {
+    return t.replace(NWRX, (run, at) => {
+      if (/^mil\b/.test(run) && /\d\s*$/.test(t.slice(0, at))) return run; // "2 mil" lo entiende la parte de montos
+      if (/^ciento\b/.test(run) && /\bpor\s+$/.test(t.slice(0, at))) return run; // "5 por ciento"
+      const w = run.split(/\s+/).filter(x => x !== 'y' && x !== 'un' && x !== 'una');
+      // "por dos meses", "en tres cuotas": se deja con letras (lo entiende la parte de plazos)
+      if (w.length === 1 && NW[w[0]] < 13 && /^\s+(mes|meses|semana|semanas|dia|dias|cuota|cuotas|vez|veces|hijo|hijos|persona|personas|hora|horas|ano|anos)\b/.test(t.slice(at + run.length))) return run;
+      let total = 0, cur = 0;
+      w.forEach(x => { const n = NW[x]; if (n === 1000) { total += (cur || 1) * 1000; cur = 0; } else cur += n; });
+      return String(total + cur);
+    });
+  }
+  // la cuenta que la persona usa más para una categoría (en sus últimos gastos)
+  function usualAccount(data, type, cat) {
+    if (!cat) return '';
+    const count = {}; let best = '', max = 0;
+    data.movs.filter(m => !m.void && m.type === type && m.cat === cat && m.from).slice(-40).forEach(m => { count[m.from] = (count[m.from] || 0) + 1; });
+    Object.keys(count).forEach(id => { const a = data.accounts.find(x => x.id === id); if (a && !a.hidden && count[id] > max) { max = count[id]; best = id; } });
+    return max >= 2 ? best : '';
+  }
+
   function parse(text, data, today) {
-    const orig = text.trim(); let t = ' ' + norm(orig) + ' ';
+    const orig = text.trim(); let t = ' ' + wordsToNumbers(norm(orig)) + ' ';
     const r = { type: '', amount: null, from: '', to: '', act: '', cat: '', date: today, note: '', person: '', rate: null, due: '', loan: '', interest: 0, dir: '', guessed: [] };
     const guess = (k, v) => { if (!r[k]) { r[k] = v; r.guessed.push(k); } };
     // lo que cada persona personalizó: cuentas, partes y categorías visibles
@@ -521,6 +549,7 @@ const Core = (() => {
     if (r.type === 'ingreso' && r.cat === 'Ventas' && !r.to) guess('to', kindOf(r.act) === 'negocio' ? accLike('b1', /venta/, 'banco') : '');
     if (r.type === 'ingreso' && r.cat === 'Sueldo' && !r.to) guess('to', accLike('b3', /personal|sueldo/, 'banco'));
     if (r.type === 'diezmo' && !r.from) guess('from', accLike('b3', /personal|sueldo/, 'banco'));
+    if (r.type === 'gasto' && !r.from) guess('from', usualAccount(data, 'gasto', r.cat));
     // un gasto que sale de una cuenta "personal" o "capital" se anota en esa parte
     const fromLbl = r.from ? lbl(data.accounts.find(a => a.id === r.from) || {}) : '';
     if (r.type === 'gasto' && !r.act && /\bpersonal\b/.test(fromLbl)) guess('act', PERSONAL);
@@ -623,7 +652,7 @@ const Core = (() => {
     return obj && (obj.v === 1 || obj.v === 2) && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
   }
 
-  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, curOf, movCur, crossCur, convert, budgetStatus, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
+  return { wordsToNumbers, usualAccount, ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, curOf, movCur, crossCur, convert, budgetStatus, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
     emptyData, active, balances, loanInfo, loansInfo, summary, monthSeries, alerts, missing, save, annul, historyOf, describe,
     parse, sampleData, csv, validBackup, norm };
 })();

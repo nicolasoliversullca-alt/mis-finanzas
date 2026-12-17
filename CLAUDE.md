@@ -43,7 +43,20 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
   desenfoque o con "reducir transparencia". Para que vaya fluido, el desenfoque real (`backdrop-filter`) se usa solo
   en lo que flota (barra de pestañas, botón +, hojas y guía); las tarjetas son vidrio pintado y el fondo de colores
   está en `body::before` (capa fija aparte). No volver a poner desenfoque en cada tarjeta.
-- Moneda: bolivianos, formato `Bs 1.234,50`.
+- **Datos de ejemplo** (`settings.sample`): se borran solos al terminar o saltar la guía y luego se piden los saldos
+  iniciales (se conservan nombre, PIN, pregunta, diezmo y frecuencia de respaldo).
+- **Novedades:** después de cada actualización sale una vez la lista `NEWS` de `ui.js` (clave
+  `mayda-finanzas-novedades` = última `APP_VERSION` vista). Las personas nuevas no la ven. También en Ajustes.
+- **Presupuestos** por categoría de gasto (`data.budgets = {categoría: límite en Bs}`), en Ajustes → Presupuestos.
+  Aviso al 80% y al pasarse (alertas, mensaje al guardar y panel en Reportes).
+- **Cuentas en Bs o USD** (`cur` de cada cuenta: `BOB` o `USD`; no se cambia si la cuenta ya tiene movimientos).
+  Transferencia entre monedas: se pide `fx` (Bs por 1 dólar) y se guarda `amountTo` (lo que llega). Inicio y los
+  totales muestran **Bs y US$ por separado, sin convertir**; los reportes en Bs no incluyen lo de cuentas en dólares
+  (va en una línea aparte). Pendiente: préstamos desde cuentas en dólares siguen sumando en "Te deben" como Bs.
+- **Reportes → Resumen del mes:** gasto por categoría comparado con el mes (o año) anterior.
+- **Lector de frases:** entiende números con letras (`wordsToNumbers`) y sugiere la cuenta usada en los últimos gastos
+  de esa categoría (`usualAccount`, si se usó al menos 2 veces); lo sugerido queda marcado para revisar.
+- Moneda: bolivianos, formato `Bs 1.234,50` (dólares: `US$ 1.234,50`).
 
 `Mis_finanzas_pantallas.pdf` (18 pantallas) muestra el diseño original: sirve de referencia para el orden de las
 pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ver el plan de trabajo).
@@ -52,8 +65,7 @@ pantallas y los textos, pero el aspecto visual pasa a ser el estilo "glassy" (ve
 
 La app pasa a ser para el **público general** (ya no solo para Mayda), con estilo visual **"glassy"** (vidrio
 translúcido; la maqueta aprobada está en `Mis_finanzas_estilo_glassy.pdf` fuera del repositorio).
-Hecho: puntos 1 y 2 (personalización completa, bienvenida, lector de frases, diseño glassy, Apariencia y ojo) y el
-respaldo con recordatorio y la pregunta secreta del punto 3.
+Hecho (versión 9): puntos 1, 2, 3 y 4 completos.
 
 En este orden:
 1. **Personalización:** en Ajustes crear, renombrar y ocultar cuentas (banco o efectivo); editar partes (las de
@@ -129,13 +141,15 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 - **No cambiar** el usuario de GitHub ni el dominio: los datos están atados a la dirección web; si cambia, la app
   aparece vacía (habría que cargar el respaldo).
 - Nunca subir archivos de respaldo (`respaldo-*.json`) ni CSV con datos reales al repositorio.
-- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v8`) y el número de
+- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v9`) y el número de
   versión que se ve al final de Más (en `ui.js`).
 
 ### Celulares viejos
 
 - El código debe funcionar en iPhone con iOS 12 o más y en Android con Chrome 64 o más. Por eso no se usa `??`, `?.`,
   "lookbehind" en expresiones regulares (`(?<=`, `(?<!`), `inset` sin respaldo ni `color-mix` sin un color antes.
+- Para celulares sin `gap` en flex, `shell.html` pone la clase `nogap` en `<html>` y `style.css` usa márgenes en su
+  lugar. Con `env()`, `clamp()`, `max()` siempre poner antes un valor simple.
 - La guía debe poder usarse con letra grande y con el celular en horizontal: sus botones siempre a la vista.
 
 ## Reglas de trabajo

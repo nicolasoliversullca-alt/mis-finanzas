@@ -709,7 +709,8 @@ const NEWS = [
   ['🔑', 'Pregunta secreta', 'Si olvidas tu PIN, respóndela y eliges uno nuevo. Recargar la app ya no pide el PIN otra vez.'],
   ['🎯', 'Presupuestos', 'Pon un límite al mes por categoría y la app te avisa cuando te acercas.'],
   ['💵', 'Cuentas en dólares', 'Cada cuenta puede ser en Bs o en USD. Al pasar dinero entre monedas pones el tipo de cambio.'],
-  ['📊', 'Resumen del mes', 'En Reportes ves en qué gastaste más y cómo va comparado con el mes anterior.']
+  ['📊', 'Resumen del mes', 'En Reportes ves en qué gastaste más y cómo va comparado con el mes anterior.'],
+  ['💬', 'Registro rápido más listo', 'Entiende números con letras ("cincuenta y cinco") y recuerda la cuenta que sueles usar en cada categoría.']
 ];
 function newsSeen() { try { return +localStorage.getItem(NEWS_KEY) || 0; } catch (e) { return APP_VERSION; } }
 function markNews() { try { localStorage.setItem(NEWS_KEY, String(APP_VERSION)); } catch (e) { } }

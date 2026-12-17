@@ -11,7 +11,7 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 OUT="$(mktemp -d)"; cd "$OUT" && mkdir -p gl wel
 ok=0; bad=0
-for t in func tour sizes ajustes welcome eye look bk sq erase lock news money; do
+for t in func tour sizes ajustes welcome eye look bk sq erase lock news money parser; do
   res="$(node "$ROOT/tests/$t.js" "$OUT" 2>&1)"
   n=$(grep -c '^OK' <<<"$res"); f=$(grep -c 'FALLA' <<<"$res")
   if [ "$f" -gt 0 ] || [ "$n" -eq 0 ]; then bad=$((bad+1)); echo "✗ $t ($n bien, $f mal)"; grep -E 'FALLA|Error' <<<"$res" | head -5
