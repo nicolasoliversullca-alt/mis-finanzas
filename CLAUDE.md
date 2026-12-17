@@ -32,11 +32,17 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
   la respuesta en `secretHash`, con la misma sal del PIN + ":pregunta"; sin mayúsculas, acentos ni espacios extra):
   se elige al crear el PIN y sirve en "¿Olvidaste tu PIN?" para poner uno nuevo (5 errores = esperar 1 minuto).
   A quien ya tenía PIN se le ofrece una vez (clave `mayda-finanzas-pregunta`). Quitar el PIN borra la pregunta.
+  Sin pregunta secreta, "¿Olvidaste tu PIN?" ofrece borrar todo (escribiendo BORRAR) y luego cargar un respaldo.
+  Cargar un respaldo **no cambia** el PIN, la sal, la pregunta ni la huella del celular (`SEC_KEYS` en `ui.js`).
+- **Bloqueo:** pide el PIN al abrir la app, al volver después de más de 30 s fuera, o tras 3 min sin tocarla.
+  Recargar (deslizar hacia abajo) no bloquea si se usó hace menos de 3 min (`sessionStorage`, clave `mayda-finanzas-activo`).
 - **Apariencia** (Ajustes): claro, oscuro o automático por hora (por defecto oscuro de 19:00 a 07:00). Se guarda en
   `localStorage` con la clave `mayda-finanzas-tema`; `shell.html` la aplica antes de dibujar y `ui.js` la revisa cada minuto.
 - **Ojo de privacidad** en Inicio: pone borrosos los montos. Clave `mayda-finanzas-ojo`.
 - **Estilo glassy** (vidrio translúcido) al final de `style.css`, con versión casi sólida para celulares sin
-  desenfoque o con "reducir transparencia".
+  desenfoque o con "reducir transparencia". Para que vaya fluido, el desenfoque real (`backdrop-filter`) se usa solo
+  en lo que flota (barra de pestañas, botón +, hojas y guía); las tarjetas son vidrio pintado y el fondo de colores
+  está en `body::before` (capa fija aparte). No volver a poner desenfoque en cada tarjeta.
 - Moneda: bolivianos, formato `Bs 1.234,50`.
 
 `Mis_finanzas_pantallas.pdf` (18 pantallas) muestra el diseño original: sirve de referencia para el orden de las
@@ -106,6 +112,7 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 2. Desde la carpeta del proyecto, ejecutar `python src/build.py` (en Windows: `py src\build.py`) para volver a generar
    `index.html`. `shell.html` tiene las marcas `/*@STYLE*/`, `/*@CORE*/` y `/*@UI*/` donde se pegan los archivos.
 3. Probar `index.html` en el navegador en tamaño de celular.
+4. Correr las pruebas automáticas: `bash tests/run.sh` (ver `tests/README.md`). Deben pasar todas antes de publicar.
 
 ## Decisiones
 
@@ -122,7 +129,7 @@ Dentro de `index.html`: el primer `<script>` es `Core` (core.js) y el segundo es
 - **No cambiar** el usuario de GitHub ni el dominio: los datos están atados a la dirección web; si cambia, la app
   aparece vacía (habría que cargar el respaldo).
 - Nunca subir archivos de respaldo (`respaldo-*.json`) ni CSV con datos reales al repositorio.
-- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v7`) y el número de
+- Al publicar una versión nueva, subir el nombre del caché en `sw.js` (ahora `mis-finanzas-v8`) y el número de
   versión que se ve al final de Más (en `ui.js`).
 
 ### Celulares viejos

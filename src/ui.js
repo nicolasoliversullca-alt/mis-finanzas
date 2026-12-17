@@ -249,7 +249,7 @@ function viewMas() {
     <div class="howto"><b>Android (Chrome)</b><ol><li>Abre el enlace de la app en Chrome.</li><li>Toca los tres puntos ⋮ arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>
     <b style="display:block;margin-top:10px">iPhone (Safari)</b><ol><li>Abre el enlace en Safari.</li><li>Toca el botón compartir (cuadro con flecha).</li><li>Toca <b>Agregar a inicio</b>.</li></ol>
     <p class="hint">Queda como una app con su ícono y funciona sin internet.</p></div>
-    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 7</p>
+    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 8</p>
   </div>`;
 }
 
@@ -618,7 +618,7 @@ function showLock() {
   bindPad(L, 'lk', async pin => { if (await hash(pin, D.settings.salt) === D.settings.pinHash) unlock(); else $('#lkErr').textContent = 'PIN incorrecto'; });
   const bb = $('#bioBtn'); if (bb) { bb.onclick = bioUnlock; setTimeout(bioUnlock, 300); }
 }
-function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; afterOpen(); }
+function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = ''; lastTouch = 0; touched(); afterOpen(); }
 /* ---------- bienvenida ----------
    La primera vez (o si todavía no hay nombre guardado) pregunta el nombre y pide elegir un PIN.
    Quien ya tenía PIN solo escribe su nombre. Después sale la guía. */
@@ -888,6 +888,7 @@ function toggleEye() { hideMoney = !hideMoney; try { localStorage.setItem(EYE_KE
 function render() {
   const v = UI.view;
   document.body.classList.toggle('hide-money', hideMoney);
+  $('#fab').hidden = v === 'mas'; // en Ajustes el botón + tapaba las opciones
   $('#view').innerHTML = v === 'inicio' ? viewInicio() : v === 'movimientos' ? viewMovs() : v === 'prestamos' ? viewPrestamos() : v === 'reportes' ? viewReportes() : viewMas();
   $('#tabs').innerHTML = [['inicio', 'Inicio'], ['movimientos', 'Movimientos'], ['prestamos', 'Préstamos'], ['reportes', 'Reportes'], ['mas', 'Ajustes']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-go="${k}" aria-label="${l}">${ICON[k]}<span>${l}</span></button>`).join('');
 }
@@ -988,13 +989,26 @@ document.addEventListener('keydown', e => {
 $('#scrim').addEventListener('click', () => closeSheet());
 $('#fab').addEventListener('click', () => openForm(newDraft('gasto'), { title: 'Nuevo movimiento' }));
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== UI.view) { UI.view = h; render(); } });
-let hiddenAt = 0;
-document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (D.settings.pinHash && hiddenAt && Date.now() - hiddenAt > 60000) showLock(); });
+/* Bloqueo con PIN: al salir de la app más de 30 s, tras 3 min sin tocarla o al abrirla de nuevo.
+   Recargar (deslizar hacia abajo) no bloquea si se usó hace menos de 3 min: el último toque se guarda en
+   sessionStorage, que se borra cuando la app se cierra del todo. */
+const IDLE_MS = 3 * 60000, AWAY_MS = 30000, ACT_KEY = 'mayda-finanzas-activo';
+let hiddenAt = 0, lastTouch = Date.now();
+const isLocked = () => $('#lock').classList.contains('open');
+function touched() { if (isLocked()) return; const n = Date.now(); if (n - lastTouch < 3000) return; lastTouch = n; try { sessionStorage.setItem(ACT_KEY, String(n)); } catch (e) { } }
+['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(ev => window.addEventListener(ev, touched, { passive: true, capture: true }));
+function lockNow() { try { sessionStorage.removeItem(ACT_KEY); } catch (e) { } if (D.settings.pinHash && !isLocked()) showLock(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); if (!isLocked()) { try { sessionStorage.setItem(ACT_KEY, String(Date.now())); } catch (e) { } } }
+  else if (D.settings.pinHash && hiddenAt && Date.now() - hiddenAt > AWAY_MS) lockNow();
+});
+setInterval(() => { if (D.settings.pinHash && !isLocked() && !document.hidden && Date.now() - lastTouch > IDLE_MS) lockNow(); }, 15000);
+function recentlyUsed() { try { const t = +sessionStorage.getItem(ACT_KEY); return t > 0 && Date.now() - t < IDLE_MS; } catch (e) { return false; } }
 
 /* ---------- arranque ---------- */
 const h0 = location.hash.slice(1); if (VIEWS.includes(h0)) UI.view = h0;
 render();
-if (D.settings.pinHash) showLock(); else afterOpen();
+if (D.settings.pinHash && !recentlyUsed()) showLock(); else afterOpen();
 if (!canSave) toast('En esta vista previa los cambios no se guardan.');
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !inFrame) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }
 window.__app = { get D() { return D; }, UI, render, setView, fromText, openForm, newDraft, closeSheet, openLoan, openMov, openHelp, openAccounts, setupPin, showLock, unlock, showTour, showWelcome };
