@@ -22,6 +22,13 @@
     m = a === b ? 'light' : (a < b ? (n >= a && n < b) : (n >= a || n < b)) ? 'dark' : 'light'; }
   document.documentElement.setAttribute('data-theme', m);
 } catch (e) { } })();
+/* celulares viejos (iOS < 14.1, Chrome < 84) no entienden "gap" en flex: se marca para usar márgenes */
+(function () { try {
+  var d = document.createElement('div'); d.style.display = 'flex'; d.style.flexDirection = 'column'; d.style.rowGap = '1px';
+  d.appendChild(document.createElement('div')); d.appendChild(document.createElement('div'));
+  document.documentElement.appendChild(d); var ok = d.scrollHeight === 1; document.documentElement.removeChild(d);
+  if (!ok) document.documentElement.className += ' nogap';
+} catch (e) { } })();
 </script>
 <style>
 /*@STYLE*/</style>
