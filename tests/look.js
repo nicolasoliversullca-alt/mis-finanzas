@@ -3,7 +3,7 @@ const W = q => q.evaluate(() => { if (!document.querySelector('#wName')) return;
 const R=[]; const ok=(n,c,x)=>R.push(`${c?'OK  ':'FALLA'} ${n}${x!==undefined?' -> '+JSON.stringify(x):''}`);
 const th = p => p.evaluate(()=>document.documentElement.getAttribute('data-theme'));
 (async()=>{ const b=await chromium.launch(); const errs=[];
- const page=async(time)=>{const c=await b.newContext({viewport:{width:390,height:780}}); await c.addInitScript(()=>localStorage.setItem('mayda-finanzas-guia','1')); const p=await c.newPage(); await p.clock.install({time:new Date(time)}); p.on('pageerror',e=>errs.push(e.message)); await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(300); await W(p); return p;};
+ const page=async(time)=>{const c=await b.newContext({viewport:{width:390,height:780}}); await c.addInitScript(()=> { localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999'); }); const p=await c.newPage(); await p.clock.install({time:new Date(time)}); p.on('pageerror',e=>errs.push(e.message)); await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(300); await W(p); return p;};
  let p=await page('2026-12-16T10:00:00'); ok('10:00 automático → claro', await th(p)==='light', await th(p));
  p=await page('2026-12-16T21:30:00'); ok('21:30 automático → oscuro', await th(p)==='dark');
  p=await page('2026-12-16T06:59:00'); ok('6:59 → oscuro', await th(p)==='dark');

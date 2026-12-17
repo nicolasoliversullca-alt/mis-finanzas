@@ -244,12 +244,13 @@ function viewMas() {
       ${item('start', D.settings.sample ? 'Borrar los ejemplos y empezar' : 'Borrar todo y empezar de cero', 'Deja la app vacía para tus datos reales')}
       ${item('tour', 'Ver la guía de la app', 'Cómo funciona, en 1 minuto')}
       ${item('help', 'Qué frases entiende el asistente', 'Ejemplos para anotar rápido')}
+      ${item('news', 'Novedades', 'Lo nuevo de la versión ' + APP_VERSION)}
     </div>
     <h2>Instalar en el celular</h2>
     <div class="howto"><b>Android (Chrome)</b><ol><li>Abre el enlace de la app en Chrome.</li><li>Toca los tres puntos ⋮ arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li></ol>
     <b style="display:block;margin-top:10px">iPhone (Safari)</b><ol><li>Abre el enlace en Safari.</li><li>Toca el botón compartir (cuadro con flecha).</li><li>Toca <b>Agregar a inicio</b>.</li></ol>
     <p class="hint">Queda como una app con su ícono y funciona sin internet.</p></div>
-    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión 8</p>
+    <p class="hint" style="text-align:center;margin:24px 0">Mis finanzas · versión ${APP_VERSION}</p>
   </div>`;
 }
 
@@ -647,7 +648,34 @@ function unlock() { $('#lock').classList.remove('open'); $('#lock').innerHTML = 
 /* ---------- bienvenida ----------
    La primera vez (o si todavía no hay nombre guardado) pregunta el nombre y pide elegir un PIN.
    Quien ya tenía PIN solo escribe su nombre. Después sale la guía. */
-function afterOpen() { if (!D.settings.name) showWelcome(); else if (!tourSeen()) maybeTour(); else if (!maybeAskSecret()) maybeRemind(); }
+function afterOpen() { if (!D.settings.name) showWelcome(); else if (!tourSeen()) maybeTour(); else if (!maybeAskSecret() && !maybeNews()) maybeRemind(); }
+/* ---------- novedades ----------
+   Al publicar: subir APP_VERSION (y el caché en sw.js) y escribir lo nuevo en NEWS. Quien ya usaba la app lo ve una
+   vez al abrirla; a las personas nuevas no se les muestra. Se guarda aparte de los datos. */
+const APP_VERSION = 9;
+const NEWS_KEY = 'mayda-finanzas-novedades';
+const NEWS = [
+  ['🎨', 'Nuevo diseño', 'Estilo de vidrio, más claro y moderno. En Ajustes → Apariencia eliges claro, oscuro o automático por hora.'],
+  ['✏️', 'Todo a tu manera', 'Crea y nombra tus cuentas, tus negocios y tus categorías en Ajustes → Personalizar. El diezmo es opcional.'],
+  ['👁️', 'Ojo de privacidad', 'Toca el ojo al lado de tu total para poner borrosos los montos.'],
+  ['☁️', 'Respaldo más fácil', 'Guárdalo en el teléfono o en Drive. La app te recuerda cada día o cada semana (tú eliges).'],
+  ['🔑', 'Pregunta secreta', 'Si olvidas tu PIN, respóndela y eliges uno nuevo. Recargar la app ya no pide el PIN otra vez.'],
+  ['🎯', 'Presupuestos', 'Pon un límite al mes por categoría y la app te avisa cuando te acercas.'],
+  ['💵', 'Cuentas en dólares', 'Cada cuenta puede ser en Bs o en USD. Al pasar dinero entre monedas pones el tipo de cambio.'],
+  ['📊', 'Resumen del mes', 'En Reportes ves en qué gastaste más y cómo va comparado con el mes anterior.']
+];
+function newsSeen() { try { return +localStorage.getItem(NEWS_KEY) || 0; } catch (e) { return APP_VERSION; } }
+function markNews() { try { localStorage.setItem(NEWS_KEY, String(APP_VERSION)); } catch (e) { } }
+function openNews() {
+  markNews();
+  openSheet(`<h2>Novedades</h2><p class="muted">Lo nuevo de la versión ${APP_VERSION}:</p><div class="news">${NEWS.map(([i, t, d]) => `<div class="newsrow"><span class="ni" aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
+  <div class="sheetbtns"><button class="btn main wide" data-act="cancel">¡Entendido!</button></div>`);
+}
+function maybeNews() {
+  if (newsSeen() >= APP_VERSION) return false;
+  if (D.settings.sample || !D.movs.length) { markNews(); return false; } // persona nueva: no hay nada "nuevo" para ella
+  openNews(); return true;
+}
 const SQ_KEY = 'mayda-finanzas-pregunta'; // ya se le ofreció elegir la pregunta secreta (aparte de los datos)
 function maybeAskSecret() {
   if (!D.settings.pinHash || D.settings.secretHash) return false;
@@ -965,6 +993,7 @@ document.addEventListener('click', async e => {
     case 'pin': setupPin(); break;
     case 'pinNew': closeSheet(); pinNew(); break;
     case 'secret': openSecret(); break;
+    case 'news': openNews(); break;
     case 'restoreNow': closeSheet(); restore(); break;
     case 'saveSecret': if (await saveSecret()) { closeSheet(); render(); toast('Pregunta secreta guardada.'); } break;
     case 'pinOff': D.settings.pinHash = null; D.settings.bioId = null; D.settings.secretQ = null; D.settings.secretHash = null; persist(); closeSheet(); render(); toast('PIN quitado.'); break;

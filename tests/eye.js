@@ -3,7 +3,7 @@ const W = q => q.evaluate(() => { if (!document.querySelector('#wName')) return;
 const R=[]; const ok=(n,c,x)=>R.push(`${c?'OK  ':'FALLA'} ${n}${x!==undefined?' -> '+JSON.stringify(x):''}`);
 (async()=>{ const b=await chromium.launch(); const errs=[];
  for (const [n,vp,sc] of [['normal',{width:390,height:780},'light'],['chico',{width:320,height:640},'light'],['oscuro',{width:390,height:780},'dark']]) {
-  const c=await b.newContext({viewport:vp,deviceScaleFactor:2,colorScheme:sc}); await c.addInitScript(()=>localStorage.setItem('mayda-finanzas-guia','1'));
+  const c=await b.newContext({viewport:vp,deviceScaleFactor:2,colorScheme:sc}); await c.addInitScript(()=> { localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999'); });
   const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(300); await W(p);
   const fits=await p.evaluate(()=>{const e=document.querySelector('.eye').getBoundingClientRect(),h=document.querySelector('.hero').getBoundingClientRect();return e.right<=h.right-8 && document.documentElement.scrollWidth<=innerWidth;});
   ok(`${n}: el ojo entra en pantalla`, fits);

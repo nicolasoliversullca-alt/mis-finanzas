@@ -15,6 +15,7 @@ Cada archivo abre la app en un navegador (Chromium, con Playwright) y revisa que
 | `sq.js` | Pregunta secreta y PIN olvidado |
 | `erase.js` | Borrar todo sin pregunta secreta y cargar un respaldo |
 | `lock.js` | Cuándo se bloquea con PIN (salir, 3 minutos sin uso, recargar) |
+| `news.js` | La hoja de Novedades después de una actualización |
 
 Para correrlas todas (necesita Node, Python 3 y Playwright con Chromium):
 

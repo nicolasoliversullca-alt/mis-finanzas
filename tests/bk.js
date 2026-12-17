@@ -4,7 +4,7 @@ const DAY=864e5, NOW=new Date('2026-12-16T10:00:00').getTime();
 (async()=>{ const b=await chromium.launch(); const errs=[];
  // datos reales (no de ejemplo) con nombre
  const seed = (last, every, share) => async c => { await c.addInitScript(([last,every,share])=>{
-   if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded','1'); localStorage.setItem('mayda-finanzas-guia','1');
+   if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded','1'); localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999');
      localStorage.setItem('mayda-finanzas-v1', JSON.stringify({v:2,accounts:[{id:'b1',name:'Banco',sub:'',kind:'banco',color:'#ff4a1c',init:100}],acts:[{id:'personal',name:'Personal',short:'Personal',kind:'personal',color:'#4f46e5'}],cats:{gasto:['Comida'],ingreso:['Sueldo']},movs:[{id:'m1',type:'gasto',amount:10,from:'b1',to:'',act:'personal',cat:'Comida',date:'2026-12-10',note:'',created:1}],loans:[],settings:{name:'Ana',diezmoOn:false,diezmoPct:10,pinHash:null,salt:null,bioId:null,lastBackup:last,backupEvery:every,sample:false,created:1}})); }
    window.__shared = null;
    if (share==='si') { navigator.canShare = o => true; navigator.share = async o => { window.__shared = o.files[0].name; }; }
@@ -48,5 +48,5 @@ const DAY=864e5, NOW=new Date('2026-12-16T10:00:00').getTime();
  ok('cambia a cada día', (await p.evaluate(()=>__app.D.settings.backupEvery))==='diario' && (await p.textContent('#view')).includes('Cada día'));
  // datos de ejemplo: no avisa
  const c=await b.newContext({viewport:{width:390,height:844}}); const q=await c.newPage(); await q.goto('http://localhost:8766/index.html'); await q.waitForTimeout(300);
- await q.evaluate(()=>{__app.D.settings.name='X';localStorage.setItem('mayda-finanzas-guia','1');__app.unlock()}); ok('datos de ejemplo: no avisa', !(await sheet(q)));
+ await q.evaluate(()=>{__app.D.settings.name='X';localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999');__app.unlock()}); ok('datos de ejemplo: no avisa', !(await sheet(q)));
  ok('sin errores', !errs.length, errs); console.log(R.join('\n')); await b.close(); })();

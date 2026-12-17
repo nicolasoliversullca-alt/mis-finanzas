@@ -7,7 +7,7 @@ const pin = async (p,s) => { for (const k of s) await p.click(`#lock [data-key="
  const h=await p.evaluate(async()=>{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('s1:4321'));return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');});
  const data={v:2,accounts:[{id:'b1',name:'Banco Unión',sub:'',kind:'banco',color:'#ff4a1c',init:500}],movs:[{id:'m1',type:'gasto',amount:10,from:'b1',to:'',act:'personal',cat:'Comida',date:'2026-12-10',note:'',created:1}],loans:[],settings:{name:'Mayda',pinHash:h,salt:'s1',bioId:null,diezmoPct:10,lastBackup:null,sample:false,created:1}};
  fs.writeFileSync('gl/respaldo-viejo.json', JSON.stringify(data));
- await p.evaluate(d=>{localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-pregunta','1');localStorage.setItem('mayda-finanzas-v1',JSON.stringify(d))},data);
+ await p.evaluate(d=>{localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999');localStorage.setItem('mayda-finanzas-pregunta','1');localStorage.setItem('mayda-finanzas-v1',JSON.stringify(d))},data);
  await p.context().addInitScript(()=>{ if (localStorage.getItem('test-cerrar')) { localStorage.removeItem('test-cerrar'); sessionStorage.clear(); } }); await p.evaluate(()=>localStorage.setItem('test-cerrar','1')); await p.reload(); await p.waitForTimeout(300); await p.click('#forgot');
  ok('sin pregunta: aparece Borrar todo', await p.isVisible('#wErase')); await p.screenshot({path:'gl/er-1.png'});
  await p.click('#wErase'); await p.screenshot({path:'gl/er-2.png'});

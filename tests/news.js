@@ -1,0 +1,14 @@
+const { chromium } = require('playwright');
+const R=[]; const ok=(n,c,x)=>R.push(`${c?'OK  ':'FALLA'} ${n}${x!==undefined?' -> '+JSON.stringify(x):''}`);
+(async()=>{ const b=await chromium.launch(); const errs=[];
+ const seed=(news)=>async c=>{ await c.addInitScript(news=>{ if(localStorage.getItem('seeded'))return; localStorage.setItem('seeded','1'); localStorage.setItem('mayda-finanzas-guia','1'); if(news) localStorage.setItem('mayda-finanzas-novedades',news);
+   localStorage.setItem('mayda-finanzas-v1',JSON.stringify({v:2,accounts:[{id:'b1',name:'Banco',sub:'',kind:'banco',color:'#ff4a1c',init:100}],movs:[{id:'m1',type:'gasto',amount:10,from:'b1',to:'',act:'personal',cat:'Comida',date:'2026-12-10',note:'',created:1}],loans:[],settings:{name:'Ana',diezmoPct:10,lastBackup:Date.now(),backupEvery:'semanal',sample:false,created:1}})); },news); };
+ const page=async news=>{ const c=await b.newContext({viewport:{width:390,height:844}}); await seed(news)(c); const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(400); return p; };
+ let p=await page(null); ok('quien ya usaba la app ve Novedades', (await p.textContent('#sheet')).includes('Novedades'));
+ await p.screenshot({path:'gl/novedades.png'});
+ await p.click('#sheet [data-act=cancel]'); await p.reload(); await p.waitForTimeout(300); ok('solo una vez', !(await p.isVisible('#sheet.open')));
+ await p.evaluate(()=>__app.setView('mas')); await p.click('[data-act=news]'); ok('se puede ver en Ajustes', (await p.textContent('#sheet')).includes('Lo nuevo de la versión'));
+ p=await page('999'); ok('ya vista: no sale', !(await p.isVisible('#sheet.open')));
+ const c=await b.newContext({viewport:{width:390,height:844}}); const q=await c.newPage(); await q.goto('http://localhost:8766/index.html'); await q.waitForTimeout(300);
+ ok('persona nueva: no ve Novedades (ve la bienvenida)', await q.isVisible('#wName') && !(await q.isVisible('#sheet.open')));
+ ok('sin errores', !errs.length, errs); console.log(R.join('\n')); await b.close(); })();

@@ -3,7 +3,7 @@ const W = q => q.evaluate(() => { if (!document.querySelector('#wName')) return;
 const OUT = process.argv[2]; const R = []; const ok = (n, c, x) => R.push(`${c ? 'OK  ' : 'FALLA'} ${n}${x !== undefined ? ' -> ' + JSON.stringify(x) : ''}`);
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/La_Paz' });
-  await ctx.addInitScript(() => localStorage.setItem('mayda-finanzas-guia', '1'));
+  await ctx.addInitScript(() => { localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999'); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8766/index.html'); await p.waitForTimeout(300); await W(p);
   const D = () => p.evaluate(() => JSON.parse(JSON.stringify(__app.D)));

@@ -30,7 +30,7 @@ const pin = async (p,s) => { for (const k of s) { await p.click(`#lock [data-key
   // persona que ya usaba la app (datos v1 con PIN, sin nombre)
   const q=await page(); await q.goto(URL); await q.waitForTimeout(300);
   const salt='s1'; const h=await q.evaluate(async s=>{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s+':4321'));return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');},salt);
-  await q.evaluate(([h,salt])=>{ localStorage.setItem('mayda-finanzas-guia','1'); localStorage.setItem('mayda-finanzas-v1', JSON.stringify({v:1,accounts:[{id:'b1',name:'Banco 1',sub:'Ventas',color:'#ff4a1c',init:100}],movs:[],loans:[],settings:{diezmoPct:10,pinHash:h,salt,bioId:null,lastBackup:null,sample:false,created:1}})); },[h,salt]);
+  await q.evaluate(([h,salt])=>{ localStorage.setItem('mayda-finanzas-guia','1');localStorage.setItem('mayda-finanzas-novedades','999'); localStorage.setItem('mayda-finanzas-v1', JSON.stringify({v:1,accounts:[{id:'b1',name:'Banco 1',sub:'Ventas',color:'#ff4a1c',init:100}],movs:[],loans:[],settings:{diezmoPct:10,pinHash:h,salt,bioId:null,lastBackup:null,sample:false,created:1}})); },[h,salt]);
   await q.context().addInitScript(()=>{ if (localStorage.getItem('test-cerrar')) { localStorage.removeItem('test-cerrar'); sessionStorage.clear(); } }); await q.evaluate(()=>localStorage.setItem('test-cerrar','1')); await q.reload(); await q.waitForTimeout(400); ok('usuaria antigua: primero el PIN', await q.isVisible('#lkDots'));
   await pin(q,'4321'); ok('después pregunta el nombre', await q.isVisible('#wName'));
   await q.fill('#wName','Mayda'); await q.press('#wName','Enter'); await q.waitForTimeout(300);
