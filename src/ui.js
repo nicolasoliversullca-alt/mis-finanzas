@@ -82,7 +82,7 @@ function viewInicio() {
   <form class="ask" id="askForm">
     <label for="askText">Registro rápido</label>
     <div class="askrow"><textarea id="askText" rows="1" placeholder="Ej: Gasté 50 en taxi" enterkeyhint="send"></textarea><button type="submit">Anotar</button></div>
-    <div class="examples">${['Vendí 350 en bikinis al Banco 1', 'Gasté 25 en taxi en efectivo', 'Rosa me pagó 500 y 100 de interés', 'Transferí 2000 del Banco 1 al Banco 2'].concat(diezmoOn() ? ['Diezmo 420 del Banco 3'] : []).map(x => `<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div class="examples">${phrases().slice(0, 5).map(([, x]) => x).map(x => `<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   </form>
   <div class="wrap">
     <h2>Tus cuentas</h2>
@@ -486,10 +486,18 @@ function printReport() {
 }
 
 /* ---------- empezar, cuentas, ajustes ---------- */
+/* Al terminar (o saltar) la guía se borran los datos de ejemplo y se piden los saldos de hoy.
+   Se conserva todo lo de la persona: nombre, PIN, pregunta secreta, huella y ajustes. */
+function clearSample() {
+  const st = D.settings, keep = {};
+  ['name', 'pinHash', 'salt', 'bioId', 'secretQ', 'secretHash', 'diezmoOn', 'diezmoPct', 'backupEvery'].forEach(k => { keep[k] = st[k]; });
+  D = C.emptyData(); Object.assign(D.settings, keep); D.settings.sample = false; persist();
+  setView('inicio'); toast('Listo: se borraron los ejemplos. Ahora pon cuánto tienes hoy.'); openAccounts(true);
+}
 async function startFresh() {
   const ok = await ask(D.settings.sample ? '¿Borrar los ejemplos?' : '¿Borrar todo?', D.settings.sample ? 'Se borran los movimientos y préstamos de ejemplo. Luego pones cuánto tienes hoy en cada cuenta.' : `Se borran tus ${D.movs.length} movimientos y tus préstamos. Guarda un respaldo antes si lo necesitas.`, 'Borrar y empezar', true);
   if (!ok) return;
-  const keep = { name: D.settings.name, pinHash: D.settings.pinHash, salt: D.settings.salt, bioId: D.settings.bioId, diezmoOn: D.settings.diezmoOn, diezmoPct: D.settings.diezmoPct };
+  const keep = { name: D.settings.name, pinHash: D.settings.pinHash, salt: D.settings.salt, bioId: D.settings.bioId, secretQ: D.settings.secretQ, secretHash: D.settings.secretHash, diezmoOn: D.settings.diezmoOn, diezmoPct: D.settings.diezmoPct, backupEvery: D.settings.backupEvery };
   const wasSample = D.settings.sample, mine = { accounts: D.accounts, acts: D.acts, cats: D.cats };
   D = C.emptyData(); Object.assign(D.settings, keep); D.settings.sample = false;
   // quien ya tenía sus cuentas, partes y categorías las conserva (con saldo inicial en cero)
@@ -510,8 +518,25 @@ function openSettings() {
   <div class="field" id="sPctBox" ${diezmoOn() ? '' : 'hidden'}><label for="sPct">Porcentaje del diezmo</label><input id="sPct" inputmode="decimal" value="${D.settings.diezmoPct}"><div class="hint">Se calcula sobre el ingreso real: sueldo + ganancia de los negocios + intereses de préstamos. Las transferencias y los pagos de capital no cuentan.</div></div>
   <div class="sheetbtns"><button class="btn wide" data-act="cancel">Cancelar</button><button class="btn main wide" data-act="saveSettings">Guardar</button></div>`);
 }
+/* frases de ejemplo armadas con las cuentas y partes de cada persona */
+function phrases() {
+  const banks = visAccs().filter(a => a.kind === 'banco'), cash = visAccs().filter(a => a.kind === 'efectivo');
+  const nm = a => a ? C.accLabel(a) : '', b1 = banks[0], b2 = banks[1], ef = cash[0];
+  const biz = visActs().filter(a => a.kind === 'negocio'), n1 = biz[0];
+  const where = a => a ? (a.kind === 'efectivo' ? ' en efectivo' : ` del ${nm(a)}`) : '';
+  const to = a => a ? (a.kind === 'efectivo' ? ' en efectivo' : ` al ${nm(a)}`) : '';
+  const out = [['Gasto', `Gasté 25 en taxi${where(ef || b1)}`]];
+  if (n1) out.push(['Venta', `Vendí 350 en ${(n1.short || n1.name).toLowerCase()}${to(b1 || ef)}`]);
+  out.push(['Gasto de la casa', `Pagué la luz 120${where(b1 || ef)}`]);
+  if (b1 && b2) out.push(['Transferencia', `Transferí 500 del ${nm(b1)} al ${nm(b2)}`]);
+  out.push(['Sueldo', `Me depositaron el sueldo 4200${to(b1)}`]);
+  if (b1 && ef) out.push(['Retiro', `Retiré 300 del ${nm(b1)}`]);
+  out.push(['Préstamo', 'Le presté 1500 a Ana Torrez al 5% por 2 meses'], ['Pago de préstamo', 'Rosa me pagó 500 y 100 de interés'], ['Solo interés', 'Carlos me pagó 60 de interés']);
+  if (diezmoOn()) out.push(['Diezmo', `Diezmo 420${where(b1 || ef)}`], ['Ofrenda', `Ofrenda de 50${where(ef || b1)}`]);
+  return out;
+}
 function openHelp() {
-  const ex = [['Gasto', 'Gasté 180 en mercadería para dulces del Banco 1'], ['Gasto personal', 'Ayer pagué la luz 120 con el Banco 3'], ['Venta', 'Vendí 350 en bikinis al Banco 1'], ['Venta en efectivo', 'Ventas de dulces 220 en efectivo'], ['Sueldo', 'Me depositaron el sueldo 4200'], ['Transferencia', 'Transferí 2000 del Banco 1 al Banco 2'], ['Retiro', 'Retiré 300 del cajero del Banco 3'], ['Depósito', 'Deposité 800 de las ventas en efectivo al Banco 1'], ['Préstamo', 'Le presté 1500 a Ana Torrez al 5% por 2 meses'], ['Pago de préstamo', 'Rosa me pagó 500 y 100 de interés'], ['Solo interés', 'Carlos me pagó 60 de interés'], ['Diezmo', 'Diezmo 420 del Banco 3'], ['Ofrenda', 'Ofrenda de 50 en efectivo personal']];
+  const ex = phrases();
   openSheet(`<h2>Frases que entiendo</h2><p class="muted small">Escribe como hablas. Si falta algo (la cuenta, la tienda o el monto) te pregunto antes de guardar. Nada se guarda hasta que tocas Guardar. Puedes dictar con el micrófono del teclado del celular.</p>${ex.map(([k, v]) => `<button class="rowline" style="width:100%;text-align:left" data-ex="${esc(v)}"><span><b style="display:block;font-size:13px;color:var(--muted)">${k}</b>${esc(v)}</span><b>›</b></button>`).join('')}`);
 }
 
@@ -779,12 +804,12 @@ const TOUR_KEY = 'mayda-finanzas-guia';
 const TOUR_VERSION = 1;
 const TOUR = [
   { view: 'inicio', target: '.hero .big', title: 'Tu dinero de hoy', text: 'Aquí ves cuánto tienes ahora entre tus bancos y el efectivo. Abajo, cuánto te deben y cuánto ganaste en el mes.', sample: true },
-  { view: 'inicio', target: '#askForm', title: 'Anota escribiendo', text: 'Escribe lo que pasó como lo dirías: “Vendí 350 en bikinis al Banco 1” y toca Anotar. Si falta un dato, la app te lo pregunta en rojo. Nada se guarda hasta que tocas Guardar.' },
+  { view: 'inicio', target: '#askForm', title: 'Anota escribiendo', text: 'Escribe lo que pasó como lo dirías: “Gasté 50 en taxi” y toca Anotar. Si falta un dato, la app te lo pregunta en rojo. Nada se guarda hasta que tocas Guardar.' },
   { view: 'inicio', target: '#fab', title: 'O usa el botón +', text: 'Abre un formulario para elegir qué pasó, el monto y la cuenta. Pasar dinero de una cuenta a otra es una Transferencia: no cuenta como ganancia ni como gasto.' },
   { view: 'inicio', target: '.accs', title: 'Tus cuentas', text: 'El saldo de cada banco y del efectivo. Toca una cuenta para ver sus movimientos.' },
   { view: 'movimientos', target: '#tabs [data-go=movimientos]', title: 'Movimientos', text: 'Todo lo que entró, salió o se movió, por mes. Si anotaste algo mal, tócalo y elige Corregir: el historial no se pierde.' },
   { view: 'prestamos', target: '.pagehead .btns', title: 'Préstamos', text: 'Con Nuevo préstamo anotas a quién le prestas, el interés y hasta cuándo. Cuando te pagan, toca Registrar un pago: la app separa el interés de lo que todavía te deben y te avisa si un préstamo vence.' },
-  { view: 'reportes', target: '.kpi', title: 'Reportes', text: 'La ganancia real del mes o del año, separada por tienda, en qué se fue el dinero y cuánto llevas de diezmo. Se puede guardar en PDF o para Excel.' },
+  { view: 'reportes', target: '.kpi', title: 'Reportes', text: 'La ganancia real del mes o del año, separada por negocio, y en qué se fue el dinero. Se puede guardar en PDF o para Excel.' },
   { view: 'mas', target: '[data-act=backup]', title: 'Guarda un respaldo', text: 'Tus datos están solo en este celular. Toca aquí para guardar un respaldo en el teléfono o en Drive; la app te avisa cuando toca. Aquí en Ajustes también pones tu PIN y vuelves a ver esta guía.' },
 ];
 let tourStep = 0, tourFrom = 'inicio';
@@ -802,7 +827,7 @@ function drawTour() {
   const tip = $('#tTip');
   tip.innerHTML = `<div class="thead"><span class="step">${tourStep + 1} de ${TOUR.length}</span>${last ? '' : '<button class="skip" data-tour="skip">Saltar guía</button>'}</div>
     <div class="tscroll"><h3 id="tourT">${esc(s.title)}</h3><p>${esc(s.text)}</p>
-    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. Cuando quieras, toca <b>Empezar con mis datos</b>.</div>' : ''}</div>
+    ${s.sample && D.settings.sample ? '<div class="note">Ahora ves datos de ejemplo para que pruebes. <b>Se borran solos</b> al terminar la guía y luego pones cuánto tienes hoy.</div>' : ''}</div>
     <div class="tbtns">${tourStep ? '<button class="btn wide" data-tour="back">Atrás</button>' : ''}<button class="btn main wide" data-tour="${last ? 'done' : 'next'}">${last ? '¡Listo, empezar!' : 'Siguiente'}</button></div>`;
   tip.classList.remove('fade'); void tip.offsetWidth; tip.classList.add('fade');
   // lleva la parte explicada a la vista (las que están fijas en pantalla no necesitan moverse)
@@ -839,6 +864,7 @@ function endTour(skipped) {
   try { localStorage.setItem(TOUR_KEY, String(TOUR_VERSION)); } catch (e) { }
   $('#tour').classList.remove('open'); $('#tour').innerHTML = ''; document.body.style.overflow = '';
   setView(tourFrom);
+  if (D.settings.sample) { clearSample(); return; }
   if (skipped) toast('Puedes ver la guía cuando quieras en Ajustes.');
 }
 window.addEventListener('resize', () => { if ($('#tour').classList.contains('open')) placeTour(); });

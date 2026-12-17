@@ -24,7 +24,8 @@ const URL = 'http://localhost:8766/index.html';
   await p.keyboard.press('Escape'); ok('Escape la cierra y vuelve a Más', !(await open(p)) && await p.evaluate(() => __app.UI.view) === 'mas');
   // 2) saltar
   p = await page(); await p.goto(URL); await p.waitForTimeout(300); await W(p); await p.click('[data-tour=skip]');
-  ok('Saltar guía la cierra y avisa', !(await open(p)) && /Ajustes/.test(await p.textContent('#toast')));
+  ok('Saltar guía la cierra y avisa', !(await open(p)) && /ejemplos/.test(await p.textContent('#toast')));
+  ok('al saltar se borran los ejemplos y pide los saldos de hoy', await p.evaluate(() => !__app.D.settings.sample && __app.D.movs.length === 0 && __app.D.settings.name === 'Prueba') && (await p.textContent('#sheet')).includes('¿Cuánto tienes hoy?'));
   await p.context().addInitScript(()=>{ if (localStorage.getItem('test-cerrar')) { localStorage.removeItem('test-cerrar'); sessionStorage.clear(); } }); await p.evaluate(()=>localStorage.setItem('test-cerrar','1')); await p.reload(); await p.waitForTimeout(300); ok('después de saltar no vuelve a salir', !(await open(p)));
   // 3) quien ya tenía la app (datos guardados, versión vieja) con PIN
   p = await page(); await p.goto(URL); await p.waitForTimeout(300); await W(p);
