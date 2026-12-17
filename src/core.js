@@ -39,11 +39,11 @@ const Core = (() => {
   const daysBetween = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 864e5);
   const r2 = n => Math.round(n * 100) / 100;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const money = (n, dec) => {
+  const money = (n, dec, cur) => {
     const neg = n < 0; n = Math.abs(n);
     const fixed = dec === false || (dec !== true && Number.isInteger(r2(n))) ? Math.round(n).toString() : n.toFixed(2);
     const [i, f] = fixed.split('.');
-    return (neg ? '-' : '') + 'Bs ' + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + f : '');
+    return (neg ? '-' : '') + (cur === 'USD' ? 'US$ ' : 'Bs ') + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + f : '');
   };
   const fmtDate = s => { const d = parseYmd(s); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
   const fmtDateLong = s => { const d = parseYmd(s); return `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`; };
@@ -52,8 +52,8 @@ const Core = (() => {
      así cada quien las crea, renombra y oculta a su gusto. */
   function emptyData() {
     return {
-      v: 2, accounts: ACCOUNTS.map(a => ({ ...a })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
-      cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() },
+      v: 2, accounts: ACCOUNTS.map(a => ({ ...a, cur: 'BOB' })), acts: ACTS.map(a => ({ ...a })), movs: [], loans: [],
+      cats: { gasto: CATS.gasto.slice(), ingreso: CATS.ingreso.slice() }, budgets: {},
       settings: { name: '', diezmoOn: false, diezmoPct: 10, pinHash: null, salt: null, bioId: null, secretQ: null, secretHash: null, lastBackup: null, backupEvery: 'semanal', sample: false, created: Date.now() },
     };
   }
@@ -76,7 +76,24 @@ const Core = (() => {
     if (data.settings.diezmoOn === undefined) data.settings.diezmoOn = false;
     if (data.settings.name === undefined) data.settings.name = '';
     if (!BACKUP_DAYS.hasOwnProperty(data.settings.backupEvery)) data.settings.backupEvery = 'semanal';
+    data.accounts.forEach(a => { if (a.cur !== 'USD') a.cur = 'BOB'; });
+    if (!data.budgets || typeof data.budgets !== 'object') data.budgets = {};
     return data;
+  }
+  /* Moneda: cada cuenta es en bolivianos (BOB) o en dólares (USD). Un movimiento tiene la moneda de su cuenta.
+     En una transferencia entre monedas distintas, fx = bolivianos por 1 dólar y amountTo = lo que llega. */
+  const curOf = (data, id) => ((data.accounts.find(a => a.id === id) || {}).cur === 'USD' ? 'USD' : 'BOB');
+  const movCur = (data, m) => curOf(data, m.from || m.to);
+  const crossCur = (data, m) => m.type === 'transferencia' && m.from && m.to && curOf(data, m.from) !== curOf(data, m.to);
+  function convert(data, m) { const fx = +m.fx; if (!(fx > 0)) return 0; return r2(curOf(data, m.from) === 'USD' ? m.amount * fx : m.amount / fx); }
+  /* Presupuestos del mes (en Bs): cuánto se lleva gastado en cada categoría con límite */
+  function budgetStatus(data, prefix) {
+    const s = summary(data, prefix); const out = [];
+    for (const cat in data.budgets || {}) {
+      const limit = +data.budgets[cat]; if (!(limit > 0)) continue;
+      const spent = r2(s.cats[cat] || 0); out.push({ cat, limit, spent, left: r2(limit - spent), pct: Math.round(spent / limit * 100) });
+    }
+    return out.sort((a, b) => b.pct - a.pct);
   }
   /* Recordatorio de respaldo: cada cuántos días toca (nunca = no recuerda) */
   const BACKUP_DAYS = { diario: 1, semanal: 7, nunca: 0 };
@@ -99,7 +116,7 @@ const Core = (() => {
     for (const m of active(data)) {
       if (upTo && m.date > upTo) continue;
       if (m.from && b[m.from] !== undefined) b[m.from] -= m.amount;
-      if (m.to && b[m.to] !== undefined) b[m.to] += m.amount;
+      if (m.to && b[m.to] !== undefined) b[m.to] += m.amountTo != null ? m.amountTo : m.amount;
     }
     for (const k in b) b[k] = r2(b[k]);
     return b;
@@ -135,7 +152,12 @@ const Core = (() => {
       prestado: 0, cobradoCapital: 0, transferido: 0, count: ms.length,
     };
     data.acts.forEach(a => { s.acts[a.id] = { in: 0, out: 0 }; });
+    s.usd = { in: 0, out: 0, count: 0 }; // lo que pasa en cuentas en dólares se cuenta aparte (no se mezcla con Bs)
     for (const m of ms) {
+      if (movCur(data, m) === 'USD' && m.type !== 'transferencia') {
+        s.usd.count++; if (m.type === 'ingreso' || m.type === 'cobro') s.usd.in += m.amount; else if (m.type === 'gasto' || m.type === 'diezmo') s.usd.out += m.amount;
+        continue;
+      }
       if (m.type === 'ingreso') {
         s.ingresos += m.amount; if (s.acts[m.act]) s.acts[m.act].in += m.amount;
         if (m.cat === 'Sueldo') s.sueldo += m.amount;
@@ -157,6 +179,7 @@ const Core = (() => {
     s.ingresoReal = r2(s.personalIn + Math.max(0, s.ganTiendas) + s.intereses);
     s.diezmoSugerido = data.settings.diezmoOn ? r2(s.ingresoReal * (data.settings.diezmoPct || 0) / 100) : 0;
     s.diezmoFalta = r2(Math.max(0, s.diezmoSugerido - s.diezmo));
+    s.usd.in = r2(s.usd.in); s.usd.out = r2(s.usd.out);
     for (const k of ['ingresos', 'gastos', 'sueldo', 'intereses', 'diezmo', 'ofrenda', 'prestado', 'cobradoCapital', 'transferido']) s[k] = r2(s[k]);
     return s;
   }
@@ -179,6 +202,10 @@ const Core = (() => {
     }
     const s = summary(data, today.slice(0, 7));
     if (data.settings.diezmoOn && s.diezmoFalta > 0 && s.ingresoReal > 0) out.push({ kind: 'info', text: `Diezmo de ${MONTHS[parseYmd(today).getMonth()]}: faltan ${money(s.diezmoFalta)} de ${money(s.diezmoSugerido)}.`, go: 'reportes' });
+    for (const b of budgetStatus(data, today.slice(0, 7))) {
+      if (b.pct >= 100) out.push({ kind: 'bad', text: `Te pasaste del presupuesto de ${b.cat}: llevas ${money(b.spent)} de ${money(b.limit)}.`, go: 'reportes' });
+      else if (b.pct >= 80) out.push({ kind: 'warn', text: `${b.cat}: ya usaste el ${b.pct}% de tu presupuesto (quedan ${money(b.left)}).`, go: 'reportes' });
+    }
     const lb = data.settings.lastBackup;
     if (backupDue(data, Date.now())) out.push({ kind: 'info', text: lb ? (data.settings.backupEvery === 'diario' ? 'Hoy todavía no guardaste tu respaldo.' : 'Tu último respaldo tiene más de una semana.') : 'Todavía no guardaste un respaldo de tus datos.', go: 'respaldo' });
     return out;
@@ -195,6 +222,7 @@ const Core = (() => {
     if (needFrom && !m.from) f.push(m.type === 'transferencia' ? 'cuenta de salida' : 'cuenta');
     if (needTo && !m.to) f.push(m.type === 'transferencia' ? 'cuenta de entrada' : 'cuenta');
     if (m.type === 'transferencia' && m.from && m.from === m.to) f.push('dos cuentas distintas');
+    if (data && crossCur(data, m) && !(+m.fx > 0)) f.push('tipo de cambio');
     if (['gasto', 'ingreso'].includes(m.type)) { if (!m.act) f.push('de qué parte'); if (!m.cat) f.push('categoría'); }
     if (m.type === 'diezmo' && !m.cat) f.push('diezmo u ofrenda');
     if (m.type === 'prestamo') { if (!m.person) f.push('persona'); if (!(m.rate >= 0) || m.rate === '' || m.rate === null) f.push('interés'); if (!m.due) f.push('vencimiento'); }
@@ -215,6 +243,7 @@ const Core = (() => {
     if (clean.type === 'ajuste') { if (clean.dir === '+') clean.from = ''; else clean.to = ''; }
     if (!['gasto', 'ingreso'].includes(clean.type)) { if (clean.type !== 'diezmo') clean.cat = ''; clean.act = clean.type === 'diezmo' ? actOfKind(data, 'personal') : ''; }
     if (clean.type !== 'cobro') clean.interest = 0; else clean.interest = r2(+clean.interest || 0);
+    if (crossCur(data, clean)) { clean.fx = +clean.fx; clean.amountTo = convert(data, clean); } else { delete clean.fx; delete clean.amountTo; }
     if (clean.type === 'prestamo') {
       let loan = clean.loan && data.loans.find(l => l.id === clean.loan);
       if (!loan) { loan = { id: uid(), person: '', rate: 0, due: '', note: '' }; data.loans.push(loan); }
@@ -580,12 +609,12 @@ const Core = (() => {
   function csv(data) {
     const acc = id => accLabel(data.accounts.find(x => x.id === id));
     const q = v => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const rows = [['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Actividad', 'Categoría', 'Monto Bs', 'Interés Bs', 'Persona', 'Nota', 'Estado']];
+    const rows = [['Fecha', 'Tipo', 'Sale de', 'Entra a', 'Actividad', 'Categoría', 'Monto', 'Moneda', 'Interés', 'Llega (otra moneda)', 'Tipo de cambio', 'Persona', 'Nota', 'Estado']];
     const sorted = [...data.movs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created || 0) - (b.created || 0));
     for (const m of sorted) {
       const l = m.loan && data.loans.find(x => x.id === m.loan);
       rows.push([m.date, TYPES[m.type], acc(m.from), acc(m.to), (data.acts.find(a => a.id === m.act) || {}).name || '', m.cat || '',
-        String(m.amount).replace('.', ','), m.interest ? String(m.interest).replace('.', ',') : '', l ? l.person : '', m.note || '', m.void ? (m.void.why === 'corregido' ? 'Corregido (no cuenta)' : 'Anulado (no cuenta)') : 'Activo']);
+        String(m.amount).replace('.', ','), movCur(data, m) === 'USD' ? 'USD' : 'Bs', m.interest ? String(m.interest).replace('.', ',') : '', m.amountTo != null ? String(m.amountTo).replace('.', ',') : '', m.fx ? String(m.fx).replace('.', ',') : '', l ? l.person : '', m.note || '', m.void ? (m.void.why === 'corregido' ? 'Corregido (no cuenta)' : 'Anulado (no cuenta)') : 'Activo']);
     }
     return '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n');
   }
@@ -594,7 +623,7 @@ const Core = (() => {
     return obj && (obj.v === 1 || obj.v === 2) && Array.isArray(obj.accounts) && Array.isArray(obj.movs) && Array.isArray(obj.loans) && obj.settings && typeof obj.settings === 'object';
   }
 
-  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
+  return { ACCOUNTS, ACTS, CATS, COLORS, TYPES, migrate, backupDue, BACKUP_DAYS, curOf, movCur, crossCur, convert, budgetStatus, accLabel, shown, actOfKind, MONTHS, ymd, parseYmd, addDays, addMonths, daysBetween, r2, uid, money, fmtDate, fmtDateLong,
     emptyData, active, balances, loanInfo, loansInfo, summary, monthSeries, alerts, missing, save, annul, historyOf, describe,
     parse, sampleData, csv, validBackup, norm };
 })();
