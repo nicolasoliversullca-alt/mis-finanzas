@@ -530,7 +530,8 @@ const Core = (() => {
     if (r.type === 'prestamo' || r.type === 'cobro') {
       const own = new Set(); accs.concat(acts).forEach(a => [a.name, a.sub, a.short].forEach(x => x && norm(x).split(/\s+/).forEach(w => own.add(w))));
       r.person = findName(orig, own);
-      const loanTo = accLike('b2', /capital|ahorro|prest/, 'banco') || ((accs.find(a => a.kind === 'banco') || accs[0] || {}).id || '');
+      const bob = accs.filter(a => a.cur !== 'USD'); const legacy = accLike('b2', /capital|ahorro|prest/, 'banco');
+      const loanTo = (legacy && curOf(data, legacy) !== 'USD' ? legacy : '') || ((bob.find(a => a.kind === 'banco') || bob[0] || {}).id || '');
       if (r.type === 'prestamo') guess('from', loanTo);
       if (r.type === 'cobro') {
         guess('to', loanTo);

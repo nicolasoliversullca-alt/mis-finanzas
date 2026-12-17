@@ -38,4 +38,6 @@ const R=[]; const ok=(n,c,x)=>R.push(`${c?'OK  ':'FALLA'} ${n}${x!==undefined?' 
  await p.evaluate(()=>__app.setView('mas')); await p.click('[data-act=budgets]'); await p.waitForTimeout(150);
  await p.fill('[data-cat="Comida"]',''); await p.fill('[data-cat="Transporte"]','200'); await p.click('[data-act=saveBudgets]'); await p.waitForTimeout(150);
  ok('presupuestos se guardan', await p.evaluate(()=>JSON.stringify(__app.D.budgets))==='{"Transporte":200}');
+ await p.evaluate(()=>{__app.closeSheet();__app.openForm(Object.assign(__app.newDraft('prestamo'),{from:'u1',amount:'50'}))}); await p.waitForTimeout(150);
+ ok('préstamo: no ofrece la cuenta en dólares', !(await p.textContent('#sheet')).includes('Ahorro dólares'));
  ok('sin errores', !errs.length, errs); console.log(R.join('\n')); await b.close(); })();

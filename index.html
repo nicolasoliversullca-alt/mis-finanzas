@@ -283,6 +283,20 @@ textarea.code{width:100%;height:160px;font:12px/1.4 ui-monospace,monospace;borde
 .news{display:grid;gap:10px;margin:8px 0 4px}
 .newsrow{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:18px;background:var(--glass);border:1px solid var(--gline)}
 .newsrow .ni{font-size:24px;line-height:1.2;flex:none}.newsrow b{display:block}.newsrow small{display:block;color:var(--muted);font-size:14px;line-height:1.35}
+/* montos enormes o nombres largos: que bajen de línea en vez de salirse de la pantalla */
+.num{word-break:break-word;overflow-wrap:break-word}
+.stat,.three div,.kpi{min-width:0}
+.loan .top b{min-width:0;word-break:break-word;overflow-wrap:break-word}
+.budget .rowline b{white-space:normal;text-align:right}
+.rowline>span{min-width:0;word-break:break-word;overflow-wrap:break-word}
+/* el gráfico de anillo en pantallas angostas: leyenda debajo */
+@media (max-width:359px){.donut{grid-template-columns:minmax(0,1fr);justify-items:center}.donut>div{width:100%}}
+.rowline>b{flex-shrink:0}.budget .rowline>b{flex-shrink:1}
+.loan .top .badge{flex-shrink:0}
+.tabs button{min-width:0;overflow:hidden}
+@media (max-width:340px){.tabs button{font-size:10px;letter-spacing:-.03em}}
+/* botón "quitar" de las categorías: más fácil de tocar */
+.chip [data-catdel]{min-width:32px;min-height:32px;margin:-8px -8px -8px 0;padding:0}
 /* resumen del mes, presupuestos y dólares */
 .cmphead{margin:0 0 8px;font-size:15.5px;line-height:1.4}
 .cmprow{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -924,7 +938,8 @@ const Core = (() => {
     if (r.type === 'prestamo' || r.type === 'cobro') {
       const own = new Set(); accs.concat(acts).forEach(a => [a.name, a.sub, a.short].forEach(x => x && norm(x).split(/\s+/).forEach(w => own.add(w))));
       r.person = findName(orig, own);
-      const loanTo = accLike('b2', /capital|ahorro|prest/, 'banco') || ((accs.find(a => a.kind === 'banco') || accs[0] || {}).id || '');
+      const bob = accs.filter(a => a.cur !== 'USD'); const legacy = accLike('b2', /capital|ahorro|prest/, 'banco');
+      const loanTo = (legacy && curOf(data, legacy) !== 'USD' ? legacy : '') || ((bob.find(a => a.kind === 'banco') || bob[0] || {}).id || '');
       if (r.type === 'prestamo') guess('from', loanTo);
       if (r.type === 'cobro') {
         guess('to', loanTo);
@@ -1375,7 +1390,10 @@ function drawForm() {
   const show = F.tried ? miss : [];
   const missK = new Set(show.map(x => FIELD_KEYS[x] || (x.startsWith('capital') ? 'amount' : x.startsWith('interés menor') ? 'interest' : x)));
   const cls = k => missK.has(k) || (k === 'from' && missK.has('acct') && ['gasto', 'prestamo', 'diezmo'].includes(m.type)) || (k === 'from' && missK.has('acct') && m.type === 'ajuste' && m.dir === '-') || (k === 'to' && missK.has('acct') && (['ingreso', 'cobro'].includes(m.type) || (m.type === 'ajuste' && m.dir === '+'))) ? 'field miss' : 'field';
-  const accItems = D.accounts.filter(a => !a.hidden || a.id === m.from || a.id === m.to).map(a => [a.id, C.accLabel(a) + (a.cur === 'USD' ? ' (US$)' : ''), a.color]);
+  // préstamos y cobros solo con cuentas en Bs (los préstamos se cuentan en bolivianos)
+  const loanType = m.type === 'prestamo' || m.type === 'cobro';
+  if (loanType) ['from', 'to'].forEach(k => { if (m[k] && curOf(m[k]) === 'USD') m[k] = ''; });
+  const accItems = D.accounts.filter(a => (!a.hidden || a.id === m.from || a.id === m.to) && !(loanType && a.cur === 'USD')).map(a => [a.id, C.accLabel(a) + (a.cur === 'USD' ? ' (US$)' : ''), a.color]);
   const fCur = (m.from || m.to) ? C.movCur(D, m) : 'BOB';
   const types = Object.entries(C.TYPES).filter(([k]) => k !== 'diezmo' || diezmoOn() || m.type === k).map(([k, v]) => [k, v]);
   const catList = t => { const l = D.cats[t].slice(); if (m.cat && m.type === t && !l.includes(m.cat)) l.push(m.cat); return l; };

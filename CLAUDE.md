@@ -52,7 +52,7 @@ Mayda necesita saber en todo momento dónde está su dinero, cuánto tiene dispo
 - **Cuentas en Bs o USD** (`cur` de cada cuenta: `BOB` o `USD`; no se cambia si la cuenta ya tiene movimientos).
   Transferencia entre monedas: se pide `fx` (Bs por 1 dólar) y se guarda `amountTo` (lo que llega). Inicio y los
   totales muestran **Bs y US$ por separado, sin convertir**; los reportes en Bs no incluyen lo de cuentas en dólares
-  (va en una línea aparte). Pendiente: préstamos desde cuentas en dólares siguen sumando en "Te deben" como Bs.
+  (va en una línea aparte). Los préstamos y cobros solo usan cuentas en Bs.
 - **Reportes → Resumen del mes:** gasto por categoría comparado con el mes (o año) anterior.
 - **Lector de frases:** entiende números con letras (`wordsToNumbers`) y sugiere la cuenta usada en los últimos gastos
   de esa categoría (`usualAccount`, si se usó al menos 2 veces); lo sugerido queda marcado para revisar.

@@ -319,7 +319,10 @@ function drawForm() {
   const show = F.tried ? miss : [];
   const missK = new Set(show.map(x => FIELD_KEYS[x] || (x.startsWith('capital') ? 'amount' : x.startsWith('interés menor') ? 'interest' : x)));
   const cls = k => missK.has(k) || (k === 'from' && missK.has('acct') && ['gasto', 'prestamo', 'diezmo'].includes(m.type)) || (k === 'from' && missK.has('acct') && m.type === 'ajuste' && m.dir === '-') || (k === 'to' && missK.has('acct') && (['ingreso', 'cobro'].includes(m.type) || (m.type === 'ajuste' && m.dir === '+'))) ? 'field miss' : 'field';
-  const accItems = D.accounts.filter(a => !a.hidden || a.id === m.from || a.id === m.to).map(a => [a.id, C.accLabel(a) + (a.cur === 'USD' ? ' (US$)' : ''), a.color]);
+  // préstamos y cobros solo con cuentas en Bs (los préstamos se cuentan en bolivianos)
+  const loanType = m.type === 'prestamo' || m.type === 'cobro';
+  if (loanType) ['from', 'to'].forEach(k => { if (m[k] && curOf(m[k]) === 'USD') m[k] = ''; });
+  const accItems = D.accounts.filter(a => (!a.hidden || a.id === m.from || a.id === m.to) && !(loanType && a.cur === 'USD')).map(a => [a.id, C.accLabel(a) + (a.cur === 'USD' ? ' (US$)' : ''), a.color]);
   const fCur = (m.from || m.to) ? C.movCur(D, m) : 'BOB';
   const types = Object.entries(C.TYPES).filter(([k]) => k !== 'diezmo' || diezmoOn() || m.type === k).map(([k, v]) => [k, v]);
   const catList = t => { const l = D.cats[t].slice(); if (m.cat && m.type === t && !l.includes(m.cat)) l.push(m.cat); return l; };
